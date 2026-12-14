@@ -525,7 +525,7 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
-function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["lifeline","products","lowstock","dashboard","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach((b,i)=>b.classList.toggle("act",all[i]===t));if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
+function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
   if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
@@ -2767,3 +2767,666 @@ async function syncSoldFromOrders(){
 // Run them again now that it is here.
 populateFitSelect();
 applyPalette();
+
+/* ============================================================================
+   P&L  (tab-pnl)
+   Reads the admin-costs edge function. Every cost table behind it is RLS-on
+   with no policies, so none of this is reachable from the storefront.
+
+   The one rule this file is built around: a cost nobody entered is NEVER a
+   zero. A partial COGS understates cost and makes profit look better than it
+   is, so anything below gross margin stays blocked until its inputs exist.
+   ========================================================================== */
+
+var _pnl=null, _pnlRange="all", _pnlProducts=null, _pnlShip=null, _pnlShipFilter="shipped";
+
+function plFn(action,extra){
+  return fetch(SB_FN_BASE+"admin-costs",{method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SB_APIKEY},
+    body:JSON.stringify(Object.assign({password:_adminPw,action:action},extra||{}))
+  }).then(async r=>{const d=await r.json();if(d.error)throw new Error(d.error);return d;});
+}
+
+/* ---------- formatting ---------- */
+function plR(n,dp){ // Indian grouping
+  if(n===null||n===undefined||!isFinite(n))return "—";
+  const v=dp?Number(n).toFixed(dp):Math.round(n);
+  return "₹"+Number(v).toLocaleString("en-IN",{minimumFractionDigits:dp||0,maximumFractionDigits:dp||0});
+}
+function plN(n){return (n===null||n===undefined||!isFinite(n))?"—":Number(n).toLocaleString("en-IN");}
+function plPc(a,b){return (!b)?"—":(a/b*100).toFixed(1)+"%";}
+function plEsc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function plNA(t){return '<span class="pl-na">'+plEsc(t||"not entered")+'</span>';}
+function plMonthName(m){const d=new Date(m+"T00:00:00");
+  return d.toLocaleDateString("en-IN",{month:"short",year:"2-digit"});}
+
+/* ---------- load ---------- */
+async function loadPnl(force){
+  const sub=document.getElementById("pl-sub");
+  if(_pnl&&!force){renderPnl();return;}
+  if(sub)sub.textContent="Loading from the backend…";
+  try{
+    _pnl=await plFn("pnl");
+    renderPnl();
+  }catch(e){
+    if(sub)sub.textContent="Could not load: "+e.message;
+  }
+}
+function plRange(r){
+  _pnlRange=r;
+  document.querySelectorAll("#pl-filters .pl-rbtn").forEach(b=>
+    b.classList.toggle("on",b.dataset.r===r));
+  renderPnl();
+}
+
+/* Rows inside the active range. Everything is recomputed from the per-order
+   rows so a range change needs no round trip. */
+function plRows(){
+  const o=(_pnl&&_pnl.orders)||[];
+  if(_pnlRange==="all")return o;
+  const now=new Date(); let from;
+  if(_pnlRange==="month")from=new Date(now.getFullYear(),now.getMonth(),1);
+  else{const d=_pnlRange==="90d"?90:30;from=new Date(now.getTime()-d*864e5);}
+  const f=from.toISOString().slice(0,10);
+  return o.filter(r=>r.order_date>=f);
+}
+function plRangeLabel(){
+  return {all:"all time","90d":"last 90 days","30d":"last 30 days",month:"this month"}[_pnlRange];
+}
+
+/* ---------- the numbers ---------- */
+function plTotals(){
+  const rows=plRows();
+  const t={orders:rows.length,units:0,units_costed:0,gmv:0,cogs:0,cod_charge:0,
+    gst:0,shipping:0,ship_entered:0,shipped:0,cod_remit:0,packaging:0,
+    payfee:0,payfee_known:0,mismatch:0};
+  rows.forEach(r=>{
+    t.units+=Number(r.units||0);
+    t.units_costed+=Number(r.units_costed||0);
+    t.gmv+=Number(r.gmv||0);
+    t.cogs+=Number(r.cogs_known||0);
+    t.cod_charge+=Number(r.cod_charge_collected||0);
+    t.gst+=Number(r.output_gst||0);
+    if(r.was_shipped)t.shipped++;
+    if(r.shipping_cost!==null&&r.shipping_cost!==undefined){t.shipping+=Number(r.shipping_cost);t.ship_entered++;}
+    if(r.cod_remit_fee!==null&&r.cod_remit_fee!==undefined)t.cod_remit+=Number(r.cod_remit_fee);
+    if(r.packaging_cost!==null&&r.packaging_cost!==undefined)t.packaging+=Number(r.packaging_cost);
+    if(r.payment_fee!==null&&r.payment_fee!==undefined){t.payfee+=Number(r.payment_fee);t.payfee_known++;}
+    if(r.total_mismatch)t.mismatch++;
+  });
+
+  // Month-keyed extras (returns / losses / opex) clipped to the same range.
+  const months=new Set(rows.map(r=>r.order_date.slice(0,8)+"01"));
+  const inR=m=>_pnlRange==="all"?true:months.has(String(m).slice(0,8)+"01");
+  t.refunds=0;t.ret_ship=0;t.ret_fees=0;t.returns_n=0;t.returns_units=0;
+  ((_pnl&&_pnl.returns)||[]).forEach(r=>{ if(!inR(r.initiated_on))return;
+    t.returns_n++;t.returns_units+=Number(r.units||0);
+    t.refunds+=Number(r.refund_amount||0);
+    t.ret_ship+=Number(r.return_shipping_cost||0);
+    t.ret_fees+=Number(r.fee_charged||0);});
+  t.losses=0;t.losses_n=0;
+  ((_pnl&&_pnl.losses)||[]).forEach(r=>{ if(!inR(r.occurred_on))return;
+    t.losses_n++;t.losses+=Number(r.amount||0);});
+  t.opex=0;t.opex_n=0;t.opex_payfee=0;
+  ((_pnl&&_pnl.opex)||[]).forEach(r=>{ if(!inR(r.month))return;
+    // payment_fees rows are measured Razorpay cost, NOT running costs: they must
+    // not make it look as though rent/salary/ads have been entered.
+    if(r.category==="payment_fees")t.opex_payfee+=Number(r.amount||0);
+    else {t.opex_n++;t.opex+=Number(r.amount||0);}});
+
+  t.payfee_total=t.payfee+t.opex_payfee;   // attributed + unattributed, all measured
+  t.aov=t.orders?t.gmv/t.orders:0;
+  t.cogs_cov=t.units?t.units_costed/t.units:0;
+  t.net_revenue=t.gmv-t.refunds;           // refunds are the only money actually given back
+  return t;
+}
+
+/* What is missing, named plainly. Drives both the meter list and the gate. */
+function plGaps(t){
+  const g=[];
+  if(t.cogs_cov<=0) g.push({k:"cogs",s:"No buying price has been entered, so cost of goods and every margin below it cannot be worked out."});
+  else if(t.cogs_cov<1) g.push({k:"cogs",s:"Buying price covers only "+plPc(t.units_costed,t.units)+" of units sold ("+plN(t.units_costed)+" of "+plN(t.units)+"). A part-filled cost makes profit look better than it is."});
+  if(t.shipped>0&&t.ship_entered===0) g.push({k:"ship",s:"No delivery charge has been entered for any of the "+plN(t.shipped)+" shipped orders."});
+  else if(t.ship_entered<t.shipped) g.push({k:"ship",s:"Delivery charge entered for "+plN(t.ship_entered)+" of "+plN(t.shipped)+" shipped orders."});
+  if(t.opex_n===0) g.push({k:"opex",s:"No running costs (rent, salary, ads) have been entered, so EBITDA is not a real EBITDA."});
+  return g;
+}
+
+/* ---------- render ---------- */
+function renderPnl(){
+  if(!_pnl)return;
+  const t=plTotals(), gaps=plGaps(t);
+  const sub=document.getElementById("pl-sub");
+  if(sub){
+    const gen=_pnl.generated_at?new Date(_pnl.generated_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
+    sub.textContent="Read live from the backend"+(gen?" · "+gen:"")+" · "+plRangeLabel();
+  }
+  plHero(t); plCoverage(t); plWaterfall(t,gaps);
+  plChartGmv(); plChartUnits(); plRanks(t); plGst(t); plMonthTable();
+  plFillForms();
+}
+
+function plHero(t){
+  document.getElementById("pl-hero-v").textContent=plR(t.gmv);
+  document.getElementById("pl-hero-l").textContent="GMV · "+plRangeLabel();
+  const cogsCell = t.cogs_cov>0
+    ? '<div class="pl-kpi-v">'+plR(t.cogs)+'</div><div class="pl-kpi-n">covers '+plPc(t.units_costed,t.units)+' of units</div>'
+    : '<div class="pl-kpi-v pl-unknown">'+plNA()+'</div><div class="pl-kpi-n">enter buying prices below</div>';
+  const k=[
+    ['Orders',plN(t.orders),'paid only — confirmed + fulfilled'],
+    ['Units',plN(t.units),'jeans out the door'],
+    ['Average order',plR(t.aov),'GMV ÷ orders'],
+    ['COD charge collected',plR(t.cod_charge),'derived: order total − line items'],
+    ['Razorpay fees',plR(t.payfee_total,2),'measured from Razorpay, not estimated']
+  ];
+  document.getElementById("pl-kpis").innerHTML=
+    k.map(x=>'<div class="pl-kpi"><div class="pl-kpi-l">'+plEsc(x[0])+'</div>'+
+      '<div class="pl-kpi-v">'+x[1]+'</div><div class="pl-kpi-n">'+plEsc(x[2])+'</div></div>').join("")+
+    '<div class="pl-kpi"><div class="pl-kpi-l">Cost of goods</div>'+cogsCell+'</div>';
+}
+
+function plCoverage(t){
+  const m=[
+    {n:"Buying price entered",a:t.units_costed,b:t.units,u:"units"},
+    {n:"Delivery charge entered",a:t.ship_entered,b:t.shipped,u:"shipped orders"},
+    {n:"Payment fee measured",a:t.payfee_known,b:t.orders,u:"orders"},
+    {n:"Running costs entered",a:t.opex_n,b:null,u:"months with a figure"},
+    {n:"Returns recorded",a:t.returns_n,b:null,u:"records"}
+  ];
+  document.getElementById("pl-cov").innerHTML=m.map(x=>{
+    const none=!x.a;
+    const pct=x.b?Math.min(100,x.a/x.b*100):(x.a?100:0);
+    const val=x.b?plN(x.a)+" of "+plN(x.b)+" "+x.u:plN(x.a)+" "+x.u;
+    return '<div><div class="pl-meter-top"><span class="pl-meter-n">'+plEsc(x.n)+'</span>'+
+      '<span class="pl-meter-v">'+(none?"none yet":val)+'</span></div>'+
+      '<div class="pl-meter-track"><div class="pl-meter-fill'+(none?' pl-meter-fill--none':'')+'" style="width:'+pct+'%"></div></div></div>';
+  }).join("");
+}
+
+function plWaterfall(t,gaps){
+  const blocked=gaps.some(g=>g.k==="cogs");
+  const max=Math.max(t.gmv,1);
+  const rows=[];
+  const push=(lab,sub,amt,kind,cls)=>rows.push({lab:lab,sub:sub,amt:amt,kind:kind,cls:cls||""});
+
+  push("GMV","What customers were billed, paid orders only",t.gmv,"pos","");
+  push("Less refunds given back", t.returns_n?("from "+plN(t.returns_n)+" recorded returns"):"nothing recorded yet — this table is new, so treat as unmeasured, not zero",
+       t.returns_n?-t.refunds:null,"cost","");
+  push("Net revenue","GMV minus money actually returned",t.net_revenue,"sum","pl-sum");
+  push("Less cost of goods", t.cogs_cov>0?("buying price × units, covering "+plPc(t.units_costed,t.units)+" of units"):"no buying price entered",
+       t.cogs_cov>0?-t.cogs:null,"cost","");
+  push("Gross margin", blocked?"blocked — needs a buying price for every unit sold":"net revenue minus cost of goods",
+       blocked?null:(t.net_revenue-t.cogs),"sum","pl-sum");
+  push("Less delivery charges", t.ship_entered?("entered for "+plN(t.ship_entered)+" of "+plN(t.shipped)+" shipped orders"):"not entered for any shipped order",
+       t.ship_entered?-t.shipping:null,"cost","");
+  push("Less COD remittance fees", t.cod_remit?"what the courier kept on cash collection":"not entered",
+       t.cod_remit?-t.cod_remit:null,"cost","");
+  push("Less payment gateway fees","measured from Razorpay — "+plR(t.payfee,2)+" on orders, "+plR(t.opex_payfee,2)+" in-store QR",
+       -t.payfee_total,"cost","");
+  push("Less packaging", t.packaging?"entered per order":"not entered",
+       t.packaging?-t.packaging:null,"cost","");
+  push("Less fraud &amp; write-offs", t.losses_n?("from "+plN(t.losses_n)+" records"):"nothing recorded",
+       t.losses_n?-t.losses:null,"cost","");
+
+  const contribBlocked = blocked || !t.ship_entered;
+  push("Contribution", contribBlocked?"blocked — needs cost of goods and delivery charges":"what each sale leaves after every variable cost",
+       contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses),"sum","pl-sum");
+  push("Less running costs", t.opex_n?("rent, salary, ads etc across "+plN(t.opex_n)+" entries"):"not entered",
+       t.opex_n?-t.opex:null,"cost","");
+
+  const ebBlocked = contribBlocked || !t.opex_n;
+  push("EBITDA", ebBlocked?"cannot be computed yet — see below":"earnings before interest, tax, depreciation and amortisation",
+       ebBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.opex),"final","pl-final");
+
+  document.getElementById("pl-wf").innerHTML=rows.map(r=>{
+    const na = r.amt===null;
+    const abs = na?0:Math.abs(r.amt);
+    // An unentered amount is UNKNOWN, not nearly-zero: show the full width in
+    // hatch so it never reads as a tiny cost.
+    const w = na?100:Math.max(0.6,Math.min(100,abs/max*100));
+    const fill = na?"na":(r.kind==="cost"?"cost":(r.kind==="pos"||r.kind==="sum"||r.kind==="final"?(r.amt<0?"cost":(r.kind==="cost"?"cost":"ink")):"ink"));
+    const amtTxt = na?plNA(r.kind==="sum"||r.kind==="final"?"cannot compute":"not entered")
+                     :(r.amt<0?'<span class="pl-neg">−'+plR(abs)+'</span>':plR(r.amt));
+    return '<div class="pl-wf-row '+r.cls+'">'+
+      '<div class="pl-wf-lab">'+r.lab+'<small>'+r.sub+'</small></div>'+
+      '<div class="pl-wf-amt">'+amtTxt+'</div>'+
+      '<div class="pl-wf-bar"><div class="pl-wf-fill pl-wf-fill--'+fill+'" style="width:'+w+'%"></div></div></div>';
+  }).join("");
+
+  const blk=document.getElementById("pl-wf-block");
+  if(gaps.length){
+    blk.innerHTML='<div class="pl-block"><div class="pl-block-h">Why there is no profit figure yet</div>'+
+      '<p>These numbers are missing from the backend. Until they are in, showing a profit would be making it up:</p><ul>'+
+      gaps.map(g=>'<li>'+g.s+'</li>').join("")+'</ul>'+
+      '<p style="margin-top:10px">Enter them under <strong>Enter the costs</strong> below and this fills in on its own.</p></div>';
+  }else blk.innerHTML="";
+
+  const note=document.getElementById("pl-wf-note");
+  if(note)note.innerHTML=t.mismatch
+    ? plN(t.mismatch)+' order(s) have a line-item price that does not reconcile with the order total — a data fault, flagged rather than silently corrected. They are excluded from the COD-charge figure.'
+    : 'Each line is measured from the backend unless it says otherwise.';
+}
+
+/* ---------- charts (hand-built SVG, hover layer included) ---------- */
+function plByMonth(){
+  const rows=plRows(), m={};
+  rows.forEach(r=>{const k=r.order_date.slice(0,8)+"01";
+    (m[k]=m[k]||{month:k,gmv:0,units:0,orders:0});
+    m[k].gmv+=Number(r.gmv||0);m[k].units+=Number(r.units||0);m[k].orders++;});
+  return Object.values(m).sort((a,b)=>a.month<b.month?-1:1);
+}
+
+function plChartGmv(){
+  const d=plByMonth(), el=document.getElementById("pl-ch-gmv");
+  if(!d.length){el.innerHTML='<p class="pl-empty">No paid orders in this range.</p>';return;}
+  const W=560,H=210,L=52,R=16,T=14,B=34, iw=W-L-R, ih=H-T-B;
+  const max=Math.max.apply(null,d.map(x=>x.gmv))*1.12||1;
+  const X=i=>d.length===1?L+iw/2:L+i*(iw/(d.length-1));
+  const Y=v=>T+ih-(v/max)*ih;
+  let g="",ticks=4;
+  for(let i=0;i<=ticks;i++){const v=max/ticks*i,y=Y(v);
+    g+='<line class="pl-gl" x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'"/>'+
+       '<text class="pl-ax" x="'+(L-8)+'" y="'+(y+3.5)+'" text-anchor="end">'+(v>=1000?Math.round(v/1000)+"k":Math.round(v))+'</text>';}
+  const pts=d.map((x,i)=>X(i)+","+Y(x.gmv)).join(" ");
+  const area="M"+L+","+(T+ih)+" L"+d.map((x,i)=>X(i)+","+Y(x.gmv)).join(" L")+" L"+X(d.length-1)+","+(T+ih)+" Z";
+  const xl=d.map((x,i)=>'<text class="pl-ax" x="'+X(i)+'" y="'+(H-12)+'" text-anchor="middle">'+plMonthName(x.month)+'</text>').join("");
+  // direct-label the last point only
+  const last=d[d.length-1];
+  const dl='<text class="pl-dlab" x="'+(X(d.length-1)-4)+'" y="'+(Y(last.gmv)-10)+'" text-anchor="end">'+plR(last.gmv)+'</text>';
+  const hov=d.map((x,i)=>'<g class="pl-hov"><rect x="'+(X(i)-iw/(d.length*2)-2)+'" y="'+T+'" width="'+(iw/d.length+4)+'" height="'+ih+'" fill="transparent"><title>'+
+      plMonthName(x.month)+"  —  "+plR(x.gmv)+" · "+plN(x.orders)+" orders · "+plN(x.units)+" units"+'</title></rect>'+
+      '<circle cx="'+X(i)+'" cy="'+Y(x.gmv)+'" r="4.5" fill="var(--pl-pos)" stroke="var(--pl-card)" stroke-width="2"/></g>').join("");
+  el.innerHTML='<svg class="pl-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="GMV by month">'+
+    g+'<path d="'+area+'" fill="var(--pl-pos)" opacity=".10"/>'+
+    '<polyline points="'+pts+'" fill="none" stroke="var(--pl-pos)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+    hov+dl+xl+'</svg>';
+}
+
+function plChartUnits(){
+  const d=plByMonth(), el=document.getElementById("pl-ch-units");
+  if(!d.length){el.innerHTML='<p class="pl-empty">No paid orders in this range.</p>';return;}
+  const W=560,H=210,L=42,R=16,T=14,B=34, iw=W-L-R, ih=H-T-B;
+  const max=Math.max.apply(null,d.map(x=>x.units))*1.14||1;
+  const bw=Math.min(46,(iw/d.length)-6);           // 2px+ surface gap between bars
+  const X=i=>L+(iw/d.length)*i+(iw/d.length-bw)/2;
+  const Y=v=>T+ih-(v/max)*ih;
+  let g="";const ticks=4;
+  for(let i=0;i<=ticks;i++){const v=max/ticks*i,y=Y(v);
+    g+='<line class="pl-gl" x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'"/>'+
+       '<text class="pl-ax" x="'+(L-8)+'" y="'+(y+3.5)+'" text-anchor="end">'+Math.round(v)+'</text>';}
+  const bars=d.map((x,i)=>{const h=Math.max(2,(T+ih)-Y(x.units));
+    return '<g><rect x="'+X(i)+'" y="'+Y(x.units)+'" width="'+bw+'" height="'+h+'" rx="4" fill="var(--pl-s3)"><title>'+
+      plMonthName(x.month)+"  —  "+plN(x.units)+" units · "+plN(x.orders)+" orders"+'</title></rect>'+
+      '<text class="pl-dlab" x="'+(X(i)+bw/2)+'" y="'+(Y(x.units)-7)+'" text-anchor="middle">'+plN(x.units)+'</text></g>';}).join("");
+  const xl=d.map((x,i)=>'<text class="pl-ax" x="'+(X(i)+bw/2)+'" y="'+(H-12)+'" text-anchor="middle">'+plMonthName(x.month)+'</text>').join("");
+  el.innerHTML='<svg class="pl-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Units sold by month">'+g+bars+xl+'</svg>';
+}
+
+function plRankList(elId,pairs,note){
+  const el=document.getElementById(elId);
+  if(!pairs.length){el.innerHTML='<p class="pl-empty">'+plEsc(note||"Nothing in this range.")+'</p>';return;}
+  const max=Math.max.apply(null,pairs.map(p=>p[1]))||1;
+  const ramp=["var(--pl-s4)","var(--pl-s3)","var(--pl-s2)","var(--pl-s1)"];
+  el.innerHTML=pairs.map((p,i)=>
+    '<div class="pl-rank-row"><span class="pl-rank-n">'+plEsc(p[0])+'</span>'+
+    '<span class="pl-rank-track"><span class="pl-rank-fill" style="width:'+Math.max(1,p[1]/max*100)+'%;background:'+
+      ramp[Math.min(i,ramp.length-1)]+'"></span></span>'+
+    '<span class="pl-rank-v">'+plR(p[1])+(p[2]?' · '+plEsc(p[2]):'')+'</span></div>').join("");
+}
+
+var PL_LABELS={partial_cod:"Partial COD",cod:"COD",upi:"UPI",prepaid:"Prepaid",cash:"Cash",
+  razorpay:"Razorpay",card:"Card",bank:"Bank transfer",website:"Website",whatsapp:"WhatsApp",
+  walkin:"Walk-in",instagram:"Instagram"};
+function plLabel(k){return PL_LABELS[k]||String(k).replace(/_/g," ").replace(/^./,c=>c.toUpperCase());}
+function plRanks(t){
+  const rows=plRows();
+  const agg=(key,fallback)=>{const m={};rows.forEach(r=>{const k=r[key]||fallback;
+    (m[k]=m[k]||{v:0,n:0});m[k].v+=Number(r.gmv||0);m[k].n++;});
+    return Object.keys(m).map(k=>[plLabel(k),m[k].v,plN(m[k].n)+" orders"])
+      .sort((a,b)=>b[1]-a[1]);};
+  plRankList("pl-rank-channel",agg("channel","unknown"));
+  plRankList("pl-rank-pay",agg("payment_mode","not recorded"));
+
+  const cm={};rows.forEach(r=>{if(!r.was_shipped)return;const k=r.courier||"not recorded";
+    (cm[k]=cm[k]||{v:0,n:0,s:0,se:0});cm[k].v+=Number(r.gmv||0);cm[k].n++;
+    if(r.shipping_cost!==null&&r.shipping_cost!==undefined){cm[k].s+=Number(r.shipping_cost);cm[k].se++;}});
+  const cp=Object.keys(cm).map(k=>[k,cm[k].v,plN(cm[k].n)+" orders · "+
+    (cm[k].se?plR(cm[k].s)+" shipping":"no shipping cost entered")]).sort((a,b)=>b[1]-a[1]);
+  plRankList("pl-rank-courier",cp,"No shipped orders in this range.");
+  const cn=document.getElementById("pl-courier-note");
+  if(cn)cn.innerHTML=t.shipped?
+    (plN(t.shipped)+' of '+plN(t.orders)+' paid orders carry a courier. The rest are walk-in or local hand-off, so they have no delivery charge to enter.')
+    :'No shipped orders in this range.';
+}
+
+function plGst(t){
+  const s=_pnl.settings||{};
+  const note=document.getElementById("pl-gst-note");
+  if(note)note.innerHTML='You are registered for GST but deliberately do not show it on the site or on invoices, '+
+    'so the price a customer pays is treated as <strong>GST-inclusive</strong>. Apparel is '+
+    plEsc(s.gst_low_pct||5)+'% up to '+plR(s.gst_threshold||1000)+' and '+plEsc(s.gst_high_pct||12)+
+    '% above it, worked out per item. <strong>This is a planning model, not tax advice — and none of it appears anywhere customer-facing.</strong>';
+  const out=t.gst, net=t.gmv-out;
+  document.getElementById("pl-gst").innerHTML=
+    '<div class="pl-kpis" style="margin-top:0">'+
+    '<div class="pl-kpi"><div class="pl-kpi-l">GMV billed</div><div class="pl-kpi-v">'+plR(t.gmv)+'</div>'+
+      '<div class="pl-kpi-n">what customers paid</div></div>'+
+    '<div class="pl-kpi"><div class="pl-kpi-l">Output GST inside it</div><div class="pl-kpi-v">'+plR(out)+'</div>'+
+      '<div class="pl-kpi-n">'+plPc(out,t.gmv)+' of GMV, deemed inclusive</div></div>'+
+    '<div class="pl-kpi"><div class="pl-kpi-l">Revenue net of GST</div><div class="pl-kpi-v">'+plR(net)+'</div>'+
+      '<div class="pl-kpi-n">what is actually yours to keep</div></div>'+
+    '<div class="pl-kpi"><div class="pl-kpi-l">Input credit on purchases</div><div class="pl-kpi-v pl-unknown">'+plNA()+'</div>'+
+      '<div class="pl-kpi-n">needs supplier GST on buying prices</div></div></div>';
+}
+
+function plMonthTable(){
+  const d=plByMonth(), rows=plRows();
+  const costed={},shipped={},shipEnt={},fee={};
+  rows.forEach(r=>{const k=r.order_date.slice(0,8)+"01";
+    costed[k]=(costed[k]||0)+Number(r.units_costed||0);
+    if(r.was_shipped)shipped[k]=(shipped[k]||0)+1;
+    if(r.shipping_cost!==null&&r.shipping_cost!==undefined)shipEnt[k]=(shipEnt[k]||0)+1;
+    if(r.payment_fee!==null&&r.payment_fee!==undefined)fee[k]=(fee[k]||0)+Number(r.payment_fee);});
+  const t=plTotals();
+  document.getElementById("pl-table").innerHTML=
+    '<thead><tr><th>Month</th><th class="pl-num">Orders</th><th class="pl-num">Units</th>'+
+    '<th class="pl-num">GMV</th><th class="pl-num">Avg order</th><th class="pl-num">COD charge</th>'+
+    '<th class="pl-num">Razorpay fee</th><th class="pl-num">Units costed</th><th class="pl-num">Shipping entered</th></tr></thead><tbody>'+
+    d.map(x=>{
+      const cod=rows.filter(r=>r.order_date.slice(0,8)+"01"===x.month)
+        .reduce((a,r)=>a+Number(r.cod_charge_collected||0),0);
+      return '<tr><td>'+plMonthName(x.month)+'</td><td class="pl-num">'+plN(x.orders)+'</td>'+
+      '<td class="pl-num">'+plN(x.units)+'</td><td class="pl-num">'+plR(x.gmv)+'</td>'+
+      '<td class="pl-num">'+plR(x.gmv/x.orders)+'</td><td class="pl-num">'+plR(cod)+'</td>'+
+      '<td class="pl-num">'+plR(fee[x.month]||0,2)+'</td>'+
+      '<td class="pl-num">'+plN(costed[x.month]||0)+' / '+plN(x.units)+'</td>'+
+      '<td class="pl-num">'+plN(shipEnt[x.month]||0)+' / '+plN(shipped[x.month]||0)+'</td></tr>';}).join("")+
+    '</tbody><tfoot><tr><td>Total</td><td class="pl-num">'+plN(t.orders)+'</td><td class="pl-num">'+plN(t.units)+
+    '</td><td class="pl-num">'+plR(t.gmv)+'</td><td class="pl-num">'+plR(t.aov)+'</td><td class="pl-num">'+plR(t.cod_charge)+
+    '</td><td class="pl-num">'+plR(t.payfee,2)+'</td><td class="pl-num">'+plN(t.units_costed)+' / '+plN(t.units)+
+    '</td><td class="pl-num">'+plN(t.ship_entered)+' / '+plN(t.shipped)+'</td></tr></tfoot>';
+}
+
+function plExportCSV(){
+  const rows=plRows();
+  const head=["order_id","date","channel","payment_mode","courier","gmv","units","units_costed",
+    "cogs_known","cod_charge_collected","shipping_cost","cod_remit_fee","packaging_cost",
+    "payment_fee","output_gst","total_mismatch"];
+  const csv=[head.join(",")].concat(rows.map(r=>head.map(h=>{
+    const v=r[h==="date"?"order_date":h];
+    return v===null||v===undefined?"":(/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v));
+  }).join(","))).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="365-pnl-"+_pnlRange+"-"+new Date().toISOString().slice(0,10)+".csv";
+  document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ========================= entry: buying prices ========================= */
+async function plLoadProducts(force){
+  if(_pnlProducts&&!force)return _pnlProducts;
+  _pnlProducts=await plFn("productCosts");
+  return _pnlProducts;
+}
+function renderCostGrid(){
+  const el=document.getElementById("pl-cost-grid");
+  if(!_pnlProducts){el.innerHTML='<tbody><tr><td class="pl-empty">Loading products…</td></tr></tbody>';return;}
+  let p=_pnlProducts.products.slice();
+  const sort=(document.getElementById("pl-cost-sort")||{}).value||"units";
+  if(sort==="units")p.sort((a,b)=>(b.units_sold-a.units_sold)||String(a.name).localeCompare(String(b.name)));
+  else if(sort==="missing")p.sort((a,b)=>((a.current_cost==null?0:1)-(b.current_cost==null?0:1))||(b.units_sold-a.units_sold));
+  else p.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+
+  el.innerHTML='<thead><tr><th>Product</th><th>Fit</th><th class="pl-num">Sells for</th>'+
+    '<th class="pl-num">Units sold</th><th class="pl-num">Cost now</th>'+
+    '<th class="pl-num">Buying price</th><th class="pl-num">Margin / unit</th></tr></thead><tbody>'+
+    p.map(x=>{
+      const sp=Number(x.offer_price||0);
+      return '<tr data-pid="'+plEsc(x.id)+'" data-sp="'+sp+'">'+
+        '<td>'+plEsc(x.name)+'</td><td>'+plEsc(x.fit||"—")+'</td>'+
+        '<td class="pl-num">'+plR(sp)+'</td>'+
+        '<td class="pl-num">'+plN(x.units_sold)+'</td>'+
+        '<td class="pl-num">'+(x.current_cost==null?'<span style="color:var(--pl-mid)">—</span>':plR(x.current_cost))+'</td>'+
+        '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-cost-i" '+
+          'placeholder="'+(x.current_cost==null?"—":x.current_cost)+'" oninput="plCostMargin(this)"></td>'+
+        '<td class="pl-num pl-cost-m" style="color:var(--pl-off)">—</td></tr>';
+    }).join("")+'</tbody>';
+  plCostStatus();
+}
+function plCostMargin(inp){
+  const tr=inp.closest("tr"), sp=Number(tr.dataset.sp||0), cell=tr.querySelector(".pl-cost-m");
+  const v=parseFloat(String(inp.value).replace(/[, ₹]/g,""));
+  inp.classList.toggle("pl-dirty",String(inp.value).trim()!=="");
+  if(!isFinite(v)||v<0||!sp){cell.textContent="—";cell.style.color="var(--pl-off)";return;}
+  const m=sp-v;
+  cell.textContent=plR(m)+"  ("+(m/sp*100).toFixed(0)+"%)";
+  cell.style.color = m<=0 ? "var(--pl-cost)" : "var(--pl-ink)";
+  plCostStatus();
+}
+function plCostStatus(){
+  const n=[...document.querySelectorAll(".pl-cost-i")].filter(i=>String(i.value).trim()!=="").length;
+  const s=document.getElementById("pl-cost-status");
+  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Blank rows stay untouched.";
+}
+function plFillDown(){
+  const ins=[...document.querySelectorAll(".pl-cost-i")];
+  const first=ins.find(i=>String(i.value).trim()!=="");
+  if(!first){showToast("Type a buying price in the first row, then copy it down",false);return;}
+  ins.forEach(i=>{if(String(i.value).trim()===""){i.value=first.value;plCostMargin(i);}});
+  plCostStatus();
+}
+async function saveCostGrid(){
+  const btn=document.getElementById("pl-cost-save");
+  const from=(document.getElementById("pl-cost-from")||{}).value||"";
+  const supplier=(document.getElementById("pl-cost-supplier")||{}).value||"";
+  const batch=(document.getElementById("pl-cost-batch")||{}).value||"";
+  const rows=[];
+  document.querySelectorAll("#pl-cost-grid tbody tr").forEach(tr=>{
+    const i=tr.querySelector(".pl-cost-i"); if(!i)return;
+    const v=String(i.value).trim(); if(v==="")return;
+    rows.push({product_id:tr.dataset.pid,unit_cost:v,effective_from:from,supplier:supplier,batch_ref:batch});
+  });
+  if(!rows.length){showToast("Nothing to save — every buying price is blank",false);return;}
+  btn.disabled=true;btn.textContent="Saving…";
+  try{
+    const r=await plFn("saveProductCosts",{rows:rows});
+    showToast("Saved "+r.saved+" buying price(s)",true);
+    _pnlProducts=null;await plLoadProducts(true);renderCostGrid();
+    await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+  btn.disabled=false;btn.textContent="Save buying prices";
+}
+
+/* ====================== entry: per-order shipping ====================== */
+function plShipFilter(f){
+  _pnlShipFilter=f;
+  document.querySelectorAll("#pl-acc-ship .pl-rbtn").forEach(b=>b.classList.toggle("on",b.dataset.s===f));
+  renderShipGrid();
+}
+async function plLoadShip(force){
+  if(_pnlShip&&!force)return _pnlShip;
+  _pnlShip=await plFn("orderCostRows");
+  return _pnlShip;
+}
+function renderShipGrid(){
+  const el=document.getElementById("pl-ship-grid");
+  if(!_pnlShip){el.innerHTML='<tbody><tr><td class="pl-empty">Loading orders…</td></tr></tbody>';return;}
+  let r=_pnlShip.rows.slice();
+  if(_pnlShipFilter==="shipped")r=r.filter(x=>x.was_shipped);
+  else if(_pnlShipFilter==="missing")r=r.filter(x=>x.was_shipped&&(x.shipping_cost===null||x.shipping_cost===undefined));
+  r=r.slice(0,400);
+  if(!r.length){el.innerHTML='<tbody><tr><td class="pl-empty">Nothing matches that filter.</td></tr></tbody>';return;}
+  el.innerHTML='<thead><tr><th>Order</th><th>Date</th><th>Zone</th><th>Courier</th>'+
+    '<th class="pl-num">Order value</th><th class="pl-num">Shipping ₹</th>'+
+    '<th class="pl-num">COD fee ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
+    r.map(x=>'<tr data-oid="'+plEsc(x.order_id)+'">'+
+      '<td style="font-family:var(--pl-mono);font-size:11.5px">'+plEsc(x.order_id)+'</td>'+
+      '<td>'+plEsc(x.order_date)+'</td>'+
+      '<td>'+(x.is_ncr?'NCR':'Rest')+'</td>'+
+      '<td><select class="pl-sel pl-ship-c"><option value="">—</option>'+
+        ["Delhivery","Blue Dart","Other"].map(c=>'<option'+(x.courier===c?' selected':'')+'>'+c+'</option>').join("")+
+        '</select></td>'+
+      '<td class="pl-num">'+plR(x.gmv)+'</td>'+
+      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-s" placeholder="'+
+        (x.shipping_cost==null?"—":x.shipping_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
+        (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-p" placeholder="'+
+        (x.packaging_cost==null?"—":x.packaging_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td></tr>').join("")+
+    '</tbody>';
+  const s=document.getElementById("pl-ship-status");
+  if(s)s.textContent=r.length+" order(s) shown. Blank boxes are left untouched.";
+}
+async function saveShipGrid(){
+  const btn=document.getElementById("pl-ship-save");
+  const rows=[];
+  document.querySelectorAll("#pl-ship-grid tbody tr").forEach(tr=>{
+    const s=tr.querySelector(".pl-ship-s"),f=tr.querySelector(".pl-ship-f"),
+          p=tr.querySelector(".pl-ship-p"),c=tr.querySelector(".pl-ship-c");
+    if(!s)return;
+    const row={order_id:tr.dataset.oid};
+    let any=false;
+    if(String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
+    if(String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
+    if(String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
+    if(c&&c.value){row.courier=c.value;any=true;}
+    if(any)rows.push(row);
+  });
+  if(!rows.length){showToast("Nothing to save — every box is blank",false);return;}
+  btn.disabled=true;btn.textContent="Saving…";
+  try{
+    const r=await plFn("saveOrderCosts",{rows:rows});
+    showToast("Saved costs on "+r.saved+" order(s)",true);
+    _pnlShip=null;await plLoadShip(true);renderShipGrid();await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+  btn.disabled=false;btn.textContent="Save delivery charges";
+}
+
+/* ======================== entry: returns / losses ======================== */
+async function savePnlReturn(){
+  const g=id=>(document.getElementById(id)||{}).value||"";
+  try{
+    await plFn("saveReturn",{order_id:g("pl-r-order"),kind:g("pl-r-kind"),
+      initiated_on:g("pl-r-date"),units:g("pl-r-units"),refund_amount:g("pl-r-refund"),
+      return_shipping_cost:g("pl-r-ship"),fee_charged:g("pl-r-fee"),reason:g("pl-r-reason"),
+      restocked:(document.getElementById("pl-r-restock")||{}).checked===true});
+    showToast("Return added",true);
+    ["pl-r-order","pl-r-refund","pl-r-ship","pl-r-fee","pl-r-reason"].forEach(i=>{
+      const e=document.getElementById(i);if(e)e.value="";});
+    await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+}
+async function deletePnlReturn(id){
+  if(!confirm("Delete this return record?"))return;
+  try{await plFn("deleteReturn",{id:id});showToast("Deleted",true);await loadPnl(true);}
+  catch(e){showToast("Could not delete: "+e.message,false);}
+}
+async function savePnlLoss(){
+  const g=id=>(document.getElementById(id)||{}).value||"";
+  if(!String(g("pl-l-amt")).trim()){showToast("Enter an amount",false);return;}
+  try{
+    await plFn("saveLoss",{occurred_on:g("pl-l-date"),category:g("pl-l-cat"),
+      amount:g("pl-l-amt"),order_id:g("pl-l-order"),note:g("pl-l-note")});
+    showToast("Loss recorded",true);
+    ["pl-l-amt","pl-l-order","pl-l-note"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
+    await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+}
+async function deletePnlLoss(id){
+  if(!confirm("Delete this loss record?"))return;
+  try{await plFn("deleteLoss",{id:id});showToast("Deleted",true);await loadPnl(true);}
+  catch(e){showToast("Could not delete: "+e.message,false);}
+}
+async function savePnlOpex(){
+  const g=id=>(document.getElementById(id)||{}).value||"";
+  if(!String(g("pl-o-amt")).trim()){showToast("Enter an amount",false);return;}
+  const m=g("pl-o-month");
+  try{
+    await plFn("saveOpex",{month:(m?m+"-01":""),category:g("pl-o-cat"),
+      amount:g("pl-o-amt"),note:g("pl-o-note")});
+    showToast("Running cost added",true);
+    ["pl-o-amt","pl-o-note"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
+    await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+}
+async function deletePnlOpex(id){
+  if(!confirm("Delete this running cost?"))return;
+  try{await plFn("deleteOpex",{id:id});showToast("Deleted",true);await loadPnl(true);}
+  catch(e){showToast("Could not delete: "+e.message,false);}
+}
+async function savePnlRate(){
+  const g=id=>(document.getElementById(id)||{}).value||"";
+  if(!String(g("pl-c-base")).trim()){showToast("Enter a cost per parcel",false);return;}
+  try{
+    await plFn("saveCourierRate",{courier:g("pl-c-name"),zone:g("pl-c-zone"),
+      base_cost:g("pl-c-base"),cod_fee_flat:g("pl-c-codf"),cod_fee_pct:g("pl-c-codp"),
+      effective_from:g("pl-c-from")});
+    showToast("Rate added",true);await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+}
+async function deletePnlRate(id){
+  if(!confirm("Delete this rate?"))return;
+  try{await plFn("deleteCourierRate",{id:id});showToast("Deleted",true);await loadPnl(true);}
+  catch(e){showToast("Could not delete: "+e.message,false);}
+}
+async function savePnlSettings(){
+  const g=id=>(document.getElementById(id)||{}).value||"";
+  try{
+    await plFn("saveSettings",{gst_low_pct:g("pl-s-low"),gst_high_pct:g("pl-s-high"),
+      gst_threshold:g("pl-s-thr"),razorpay_fee_pct:g("pl-s-rzp"),default_packaging_cost:g("pl-s-pack")});
+    showToast("Rates saved",true);await loadPnl(true);
+  }catch(e){showToast("Could not save: "+e.message,false);}
+}
+
+/* ---------- fill the forms + the little lists ---------- */
+function plFillForms(){
+  const s=_pnl.settings||{}, today=new Date().toISOString().slice(0,10);
+  const set=(id,v)=>{const e=document.getElementById(id);if(e&&!e.value)e.value=v;};
+  set("pl-s-low",s.gst_low_pct);set("pl-s-high",s.gst_high_pct);set("pl-s-thr",s.gst_threshold);
+  set("pl-s-rzp",s.razorpay_fee_pct);set("pl-s-pack",s.default_packaging_cost);
+  set("pl-r-date",today);set("pl-l-date",today);set("pl-c-from",today);
+  set("pl-o-month",today.slice(0,7));
+
+  const L=(id,rows,head,row,empty)=>{
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML=rows.length?('<thead><tr>'+head+'</tr></thead><tbody>'+rows.map(row).join("")+'</tbody>')
+      :('<tbody><tr><td class="pl-empty">'+empty+'</td></tr></tbody>');
+  };
+  L("pl-r-list",(_pnl.returns||[]),
+    '<th>Date</th><th>Kind</th><th>Order</th><th class="pl-num">Refunded</th><th class="pl-num">Return ship</th><th class="pl-num">Fee</th><th></th>',
+    r=>'<tr><td>'+plEsc(r.initiated_on)+'</td><td>'+plEsc(r.kind)+'</td><td>'+plEsc(r.order_id||"—")+'</td>'+
+      '<td class="pl-num">'+plR(r.refund_amount)+'</td><td class="pl-num">'+
+      (r.return_shipping_cost==null?plNA():plR(r.return_shipping_cost))+'</td>'+
+      '<td class="pl-num">'+plR(r.fee_charged)+'</td>'+
+      '<td class="pl-num"><button class="pl-btn pl-btn--ghost" style="padding:5px 12px" onclick="deletePnlReturn('+r.id+')">Delete</button></td></tr>',
+    'No returns recorded. This table is new, so treat that as not yet tracked rather than proof of zero returns.');
+  L("pl-l-list",(_pnl.losses||[]),
+    '<th>Date</th><th>What</th><th class="pl-num">Amount</th><th>Note</th><th></th>',
+    r=>'<tr><td>'+plEsc(r.occurred_on)+'</td><td>'+plEsc(String(r.category).replace(/_/g," "))+'</td>'+
+      '<td class="pl-num">'+plR(r.amount)+'</td><td>'+plEsc(r.note||"—")+'</td>'+
+      '<td class="pl-num"><button class="pl-btn pl-btn--ghost" style="padding:5px 12px" onclick="deletePnlLoss('+r.id+')">Delete</button></td></tr>',
+    'No fraud or write-offs recorded.');
+  L("pl-o-list",(_pnl.opex||[]),
+    '<th>Month</th><th>Category</th><th class="pl-num">Amount</th><th>Note</th><th></th>',
+    r=>'<tr><td>'+plMonthName(r.month)+'</td><td>'+plEsc(String(r.category).replace(/_/g," "))+'</td>'+
+      '<td class="pl-num">'+plR(r.amount,2)+'</td><td>'+plEsc(r.note||"—")+'</td>'+
+      '<td class="pl-num"><button class="pl-btn pl-btn--ghost" style="padding:5px 12px" onclick="deletePnlOpex('+r.id+')">Delete</button></td></tr>',
+    'No running costs entered. EBITDA needs these.');
+  L("pl-c-list",(_pnl.courier_rates||[]),
+    '<th>Courier</th><th>Zone</th><th class="pl-num">Per parcel</th><th class="pl-num">COD flat</th><th class="pl-num">COD %</th><th>From</th><th></th>',
+    r=>'<tr><td>'+plEsc(r.courier)+'</td><td>'+plEsc(r.zone)+'</td><td class="pl-num">'+plR(r.base_cost)+'</td>'+
+      '<td class="pl-num">'+plR(r.cod_fee_flat)+'</td><td class="pl-num">'+plEsc(r.cod_fee_pct)+'%</td>'+
+      '<td>'+plEsc(r.effective_from)+'</td>'+
+      '<td class="pl-num"><button class="pl-btn pl-btn--ghost" style="padding:5px 12px" onclick="deletePnlRate('+r.id+')">Delete</button></td></tr>',
+    'No rate card yet.');
+}
+
+/* Load the heavy grids only when their section is opened. */
+document.addEventListener("click",function(e){
+  const sm=e.target.closest&&e.target.closest("#pl-acc-cost>summary");
+  if(sm){const d=sm.parentElement;
+    if(!d.open)plLoadProducts().then(renderCostGrid).catch(err=>showToast("Could not load products: "+err.message,false));}
+  const sm2=e.target.closest&&e.target.closest("#pl-acc-ship>summary");
+  if(sm2){const d=sm2.parentElement;
+    if(!d.open)plLoadShip().then(renderShipGrid).catch(err=>showToast("Could not load orders: "+err.message,false));}
+});
