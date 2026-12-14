@@ -775,3 +775,13 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .ret-start-loss:hover{background:rgba(192,57,43,.07);border-color:#C0392B}
 #ap .ret-loss{background:rgba(192,57,43,.06);border-color:rgba(192,57,43,.25)}
 #ap .ret-loss-t{font:700 12.5px/1 'Instrument Sans',system-ui,sans-serif;color:#C0392B}
+
+/* ---- "I have no running costs" confirmation --------------------------- */
+#ap .pl-nil{margin:0 0 18px;padding:13px 15px;border-radius:10px;
+  background:var(--pl-bg2);border:1px solid var(--pl-line)}
+#ap .pl-nil-l{display:flex;gap:10px;align-items:flex-start;cursor:pointer;
+  font:400 13px/1.5 var(--pl-bod);color:var(--pl-ink)}
+#ap .pl-nil-l input{margin-top:2px;width:16px;height:16px;accent-color:var(--pl-ink);flex:none}
+#ap .pl-nil-l b{font-weight:700}
+#ap .pl-nil.on{background:rgba(21,96,155,.07);border-color:rgba(21,96,155,.3)}
+#ap #pl-nil-state{margin:8px 0 0;font-weight:600;color:var(--pl-pos)}

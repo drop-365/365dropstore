@@ -334,6 +334,18 @@
       <summary><span>Monthly running costs
         <small>Rent, salary, ads, packaging, software. Needed for EBITDA.</small></span></summary>
       <div class="pl-acc-b">
+        <div class="pl-nil" id="pl-nil-box">
+          <label class="pl-nil-l">
+            <input type="checkbox" id="pl-nil-chk" onchange="plSaveNil()">
+            <span><b>I have no running costs.</b> No rent, no salary, no ad spend.</span>
+          </label>
+          <p class="pl-note" id="pl-nil-state"></p>
+          <p class="pl-note">Tick this only if it is true. It is what lets EBITDA be worked out with an
+            empty table below &mdash; without it, an empty table reads as &ldquo;not entered yet&rdquo; and the
+            profit figure stays blocked. Untick it the day you take a space, pay someone, or start
+            running ads.</p>
+        </div>
+
         <div class="pl-fgrid">
           <div class="pl-f"><label>Month</label><input type="month" class="pl-in" id="pl-o-month"></div>
           <div class="pl-f"><label>Category</label><select class="pl-sel" id="pl-o-cat">
