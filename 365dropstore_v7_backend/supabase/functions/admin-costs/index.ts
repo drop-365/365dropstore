@@ -12,7 +12,7 @@
 //   orderCostRows     -> paid orders with their cost row, for shipping entry
 //   saveOrderCosts    -> bulk upsert of per-order shipping / COD / packaging
 //   saveSettings      -> GST + Razorpay rates
-//   saveReturn / deleteReturn / returnsForOrders
+//   saveReturn / deleteReturn / returnsForOrders (returns + losses per order)
 //   saveLoss   / deleteLoss
 //   saveOpex   / deleteOpex
 //   saveCourierRate / deleteCourierRate
@@ -321,10 +321,16 @@ Deno.serve(async (req) => {
           ? body.order_ids.filter((x: unknown) => typeof x === "string").slice(0, 300)
           : [];
         if (!ids.length) return json({ success: true, returns: [] });
-        const { data, error } = await sb.from("order_returns")
-          .select("*").in("order_id", ids).order("created_at", { ascending: false });
-        if (error) return json({ error: error.message }, 500);
-        return json({ success: true, returns: data || [] });
+        const [ret, loss] = await Promise.all([
+          sb.from("order_returns").select("*").in("order_id", ids)
+            .order("created_at", { ascending: false }),
+          // Fraud and write-offs hang off the order too, so the card can show
+          // both without a second round trip.
+          sb.from("business_losses").select("*").in("order_id", ids)
+            .order("occurred_on", { ascending: false }),
+        ]);
+        if (ret.error) return json({ error: ret.error.message }, 500);
+        return json({ success: true, returns: ret.data || [], losses: loss.data || [] });
       }
       case "deleteReturn": {
         const { error } = await sb.from("order_returns").delete().eq("id", body.id);

@@ -2117,10 +2117,12 @@ function rnAdmOrders(){
    never as zero, so an unmeasured cost can never flatter the margin.
    ========================================================================= */
 var _orderReturns={};          // order_id -> [return rows]
+var _orderLosses={};           // order_id -> [fraud / write-off rows]
 var _retBusy=false;
 
 const RET_KIND={return:"Return",exchange:"Exchange",rto:"RTO (came back undelivered)",refused:"Refused at door"};
 const RET_STATE={requested:"Requested",picked_up:"Picked up",received:"Received back",refunded:"Refunded",closed:"Closed",rejected:"Rejected"};
+const LOSS_CAT={fraud:"Fraud",theft:"Theft",damage:"Damaged",courier_lost:"Lost by courier",write_off:"Written off",other:"Other loss"};
 
 function _retCan(o){
   // A return only makes sense once something has actually gone out.
@@ -2160,15 +2162,31 @@ function _returnsBlock(o){
 
   return `<div class="ret-wrap" id="ret-wrap-${_dspEsc(id)}">
     ${rows}
+    ${(_orderLosses[id]||[]).map(l=>`<div class="ret-row ret-loss">
+      <div class="ret-row-h">
+        <b class="ret-loss-t">${_dspEsc(LOSS_CAT[l.category]||l.category)}</b>
+        <span class="ret-kind">${inr(Number(l.amount||0))} lost</span>
+        <span class="ret-sp"></span>
+        <button class="ret-mini ret-del" onclick="lossDelete('${_dspEsc(id)}',${l.id})">Delete</button>
+      </div>
+      <div class="ret-row-b">${_dspEsc(l.occurred_on||"")}${l.note?" · "+_dspEsc(l.note):""}</div>
+    </div>`).join("")}
     <div class="ret-form" id="ret-form-${_dspEsc(id)}" style="display:none"></div>
-    <button class="ret-start" onclick="retToggle('${_dspEsc(id)}')">↩ ${list.length?"Add another return":"Return / Exchange"}</button>
+    <div class="ret-acts">
+      <button class="ret-start" onclick="retToggle('${_dspEsc(id)}')">↩ ${list.length?"Add another return":"Return / Exchange"}</button>
+      <button class="ret-start ret-start-loss" onclick="lossToggle('${_dspEsc(id)}')">⚠ Fraud or loss</button>
+    </div>
   </div>`;
 }
 
 function retToggle(id,row){
   const box=document.getElementById("ret-form-"+id);
   if(!box)return;
-  if(box.style.display==="block"&&!row){box.style.display="none";box.innerHTML="";return;}
+  // The return form and the loss form share one box, so a click on either
+  // button must switch modes rather than toggle the other one shut.
+  if(box.style.display==="block"&&box.dataset.mode==="ret"&&!row){
+    box.style.display="none";box.innerHTML="";box.dataset.mode="";return;}
+  box.dataset.mode="ret";
   const r=row||{};
   const today=new Date().toISOString().slice(0,10);
   const opt=(o,sel)=>Object.keys(o).map(k=>`<option value="${k}"${k===sel?" selected":""}>${o[k]}</option>`).join("");
@@ -2246,6 +2264,51 @@ function retDelete(id,rid){
   }).catch(e=>showToast("Could not delete: "+e.message));
 }
 
+
+/* Fraud / write-off against this order. Same shape as a return: it belongs to
+   the order, so it is entered where the order is, not on a separate screen. */
+function lossToggle(id){
+  const box=document.getElementById("ret-form-"+id);
+  if(!box)return;
+  if(box.dataset.mode==="loss"&&box.style.display==="block"){box.style.display="none";box.innerHTML="";box.dataset.mode="";return;}
+  const today=new Date().toISOString().slice(0,10);
+  box.dataset.mode="loss";
+  box.innerHTML=`
+    <div class="ret-f-h">Record a fraud or loss on this order</div>
+    <div class="ret-grid">
+      <label>What kind
+        <select id="lossf-cat-${id}">${Object.keys(LOSS_CAT).map(k=>`<option value="${k}">${LOSS_CAT[k]}</option>`).join("")}</select></label>
+      <label>When
+        <input id="lossf-date-${id}" type="date" value="${today}"></label>
+      <label>How much you lost <span class="ret-hint">money out</span>
+        <input id="lossf-amt-${id}" type="text" inputmode="decimal" placeholder="e.g. 1199"></label>
+      <label>What happened
+        <input id="lossf-note-${id}" type="text" placeholder="chargeback, parcel never arrived..."></label>
+    </div>
+    <div class="ret-f-note">This lands in <b>fraud &amp; write-offs</b> on the P&amp;L, against this order.</div>
+    <div class="ret-f-act">
+      <button class="ret-save" onclick="lossSave('${_dspEsc(id)}')">Record loss</button>
+      <button class="ret-cancel" onclick="lossToggle('${_dspEsc(id)}')">Cancel</button>
+    </div>`;
+  box.style.display="block";
+}
+function lossSave(id){
+  if(_retBusy)return;
+  const g=k=>{const el=document.getElementById("lossf-"+k+"-"+id);return el?el.value:"";};
+  const amt=String(g("amt")).trim();
+  if(amt===""){showToast("How much was lost? That is the one figure this needs");return;}
+  _retBusy=true;
+  plFn("saveLoss",{order_id:id,category:g("cat"),occurred_on:g("date"),amount:amt,note:g("note")})
+    .then(()=>{showToast("Loss recorded");return _loadOrderReturns(true);})
+    .catch(e=>showToast("Could not save: "+e.message))
+    .finally(()=>{_retBusy=false;});
+}
+function lossDelete(id,lid){
+  if(!confirm("Delete this loss? This cannot be undone."))return;
+  plFn("deleteLoss",{id:lid}).then(()=>{showToast("Deleted");return _loadOrderReturns(true);})
+    .catch(e=>showToast("Could not delete: "+e.message));
+}
+
 /* Fetch the returns for whatever orders are on screen and paint them in.
    Repaints only the returns blocks, so the rest of the card is untouched. */
 function _loadOrderReturns(force){
@@ -2258,8 +2321,12 @@ function _loadOrderReturns(force){
   if(_loadOrderReturns._key===key&&!force)return Promise.resolve();
   _loadOrderReturns._key=key;
   return plFn("returnsForOrders",{order_ids:ids}).then(d=>{
-    _orderReturns={};
+    _orderReturns={};_orderLosses={};
     (d.returns||[]).forEach(r=>{(_orderReturns[r.order_id]=_orderReturns[r.order_id]||[]).push(r);});
+    (d.losses||[]).forEach(l=>{(_orderLosses[l.order_id]=_orderLosses[l.order_id]||[]).push(l);});
+    // A return or loss entered here changes the P&L, so drop its cache: the
+    // next visit to that tab reads the new figures instead of stale ones.
+    _pnl=null;
     (typeof orders!=="undefined"?orders:[]).forEach(o=>{
       if(!_retCan(o))return;
       const w=document.getElementById("ret-wrap-"+o.orderId);
@@ -3402,22 +3469,44 @@ function renderCostGrid(){
     '<th class="pl-num">Buying price</th><th class="pl-num">Margin / unit</th></tr></thead><tbody>'+
     p.map(x=>{
       const sp=Number(x.offer_price||0);
-      return '<tr data-pid="'+plEsc(x.id)+'" data-sp="'+sp+'">'+
+      return '<tr data-pid="'+plEsc(x.id)+'" data-sp="'+sp+'" data-cost="'+(x.current_cost==null?"":x.current_cost)+'">'+
         '<td>'+plEsc(x.name)+'</td><td>'+plEsc(x.fit||"—")+'</td>'+
         '<td class="pl-num">'+plR(sp)+'</td>'+
         '<td class="pl-num">'+plN(x.units_sold)+'</td>'+
         '<td class="pl-num">'+(x.current_cost==null?'<span style="color:var(--pl-mid)">—</span>':plR(x.current_cost))+'</td>'+
         '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-cost-i" '+
           'placeholder="'+(x.current_cost==null?"—":x.current_cost)+'" oninput="plCostMargin(this)"></td>'+
-        '<td class="pl-num pl-cost-m" style="color:var(--pl-off)">—</td></tr>';
+        '<td class="pl-num pl-cost-m"'+_plMarginCell(sp,x.current_cost)+'</td></tr>';
     }).join("")+'</tbody>';
   plCostStatus();
 }
+/* The margin column used to sit at "—" until he typed something, even when a
+   buying price was already saved. The saved cost is what the margin should be
+   read off, so show it straight away and let typing override it. */
+function _plMargin(sp,cost){
+  const c=Number(cost);
+  if(!sp||cost==null||!isFinite(c)||c<0)return null;
+  const m=sp-c;
+  return {m:m, pct:m/sp*100};
+}
+function _plMarginCell(sp,cost){
+  const r=_plMargin(sp,cost);
+  if(!r)return ' style="color:var(--pl-off)">—';
+  const col=r.m<=0?"var(--pl-cost)":"var(--pl-ink)";
+  return ' style="color:'+col+'">'+plR(r.m)+"  ("+r.pct.toFixed(0)+"%)";
+}
+
 function plCostMargin(inp){
   const tr=inp.closest("tr"), sp=Number(tr.dataset.sp||0), cell=tr.querySelector(".pl-cost-m");
   const v=parseFloat(String(inp.value).replace(/[, ₹]/g,""));
   inp.classList.toggle("pl-dirty",String(inp.value).trim()!=="");
-  if(!isFinite(v)||v<0||!sp){cell.textContent="—";cell.style.color="var(--pl-off)";return;}
+  if(!isFinite(v)||v<0||!sp){
+    // Cleared the box: fall back to the saved cost rather than showing nothing.
+    const saved=_plMargin(sp,tr.dataset.cost===""?null:tr.dataset.cost);
+    if(saved){cell.textContent=plR(saved.m)+"  ("+saved.pct.toFixed(0)+"%)";
+              cell.style.color=saved.m<=0?"var(--pl-cost)":"var(--pl-ink)";}
+    else{cell.textContent="—";cell.style.color="var(--pl-off)";}
+    plCostStatus();return;}
   const m=sp-v;
   cell.textContent=plR(m)+"  ("+(m/sp*100).toFixed(0)+"%)";
   cell.style.color = m<=0 ? "var(--pl-cost)" : "var(--pl-ink)";
@@ -3468,6 +3557,29 @@ async function plLoadShip(force){
   _pnlShip=await plFn("orderCostRows");
   return _pnlShip;
 }
+/* Prepaid = the courier never handles cash, so there is no remittance fee to
+   enter. Anything not clearly COD is treated as prepaid. */
+function plIsPrepaid(x){
+  const m=String(x&&x.payment_mode||"").toLowerCase();
+  return m!=="cod"&&m!=="partial_cod";
+}
+/* Types one figure into every row currently shown. Saves nothing: he still
+   presses Save, so a mistake here costs nothing. */
+function plBulkFill(){
+  const v=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
+  const ship=v("pl-bulk-ship"), fee=v("pl-bulk-fee"), pack=v("pl-bulk-pack");
+  if(!ship&&!fee&&!pack){showToast("Type a figure first, then press this");return;}
+  let n=0;
+  document.querySelectorAll("#pl-ship-grid tbody tr").forEach(tr=>{
+    const set=(sel,val)=>{const el=tr.querySelector(sel);
+      if(!el||val==="")return;el.value=val;el.classList.add("pl-dirty");};
+    set(".pl-ship-s",ship); set(".pl-ship-p",pack);
+    set(".pl-ship-f",fee);              // prepaid rows have no input, so skipped
+    n++;
+  });
+  showToast("Filled "+n+" row(s). Nothing is saved until you press Save delivery charges.");
+}
+
 function renderShipGrid(){
   const el=document.getElementById("pl-ship-grid");
   if(!_pnlShip){el.innerHTML='<tbody><tr><td class="pl-empty">Loading orders…</td></tr></tbody>';return;}
@@ -3477,8 +3589,8 @@ function renderShipGrid(){
   r=r.slice(0,400);
   if(!r.length){el.innerHTML='<tbody><tr><td class="pl-empty">Nothing matches that filter.</td></tr></tbody>';return;}
   el.innerHTML='<thead><tr><th>Order</th><th>Date</th><th>Zone</th><th>Courier</th>'+
-    '<th class="pl-num">Order value</th><th class="pl-num">Shipping ₹</th>'+
-    '<th class="pl-num">COD fee ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
+    '<th class="pl-num">Order value</th><th class="pl-num">Courier charged you ₹</th>'+
+    '<th class="pl-num">COD remittance ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
     r.map(x=>'<tr data-oid="'+plEsc(x.order_id)+'">'+
       '<td style="font-family:var(--pl-mono);font-size:11.5px">'+plEsc(x.order_id)+'</td>'+
       '<td>'+plEsc(x.order_date)+'</td>'+
@@ -3489,8 +3601,10 @@ function renderShipGrid(){
       '<td class="pl-num">'+plR(x.gmv)+'</td>'+
       '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-s" placeholder="'+
         (x.shipping_cost==null?"—":x.shipping_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
-        (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      (plIsPrepaid(x)
+        ? '<td class="pl-num"><span class="pl-na-cell" title="Prepaid order — the courier collects no cash, so there is no remittance fee">n/a · prepaid</span></td>'
+        : '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
+          (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>')+
       '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-p" placeholder="'+
         (x.packaging_cost==null?"—":x.packaging_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td></tr>').join("")+
     '</tbody>';

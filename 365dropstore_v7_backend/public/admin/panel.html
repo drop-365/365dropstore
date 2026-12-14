@@ -253,6 +253,24 @@
         <small>What the courier charged you, and the COD remittance fee.</small></span></summary>
       <div class="pl-acc-b">
         <p class="pl-note">Only orders that were actually shipped need a figure. Leave the rest blank.</p>
+
+        <div class="pl-legend">
+          <div class="pl-leg-i"><b>Courier charged you</b><span>What you paid Delhivery or Blue Dart to carry this parcel. Money out.</span></div>
+          <div class="pl-leg-i"><b>COD remittance</b><span>What the courier kept for collecting cash and sending it to you. Prepaid orders never have one, so those boxes are closed off.</span></div>
+          <div class="pl-leg-i"><b>Packaging</b><span>Bag, tape and the invoice sticker for this order. Set to &#8377;5 on every order.</span></div>
+        </div>
+
+        <div class="pl-bulk">
+          <div class="pl-bulk-h">Fill every row shown at once</div>
+          <div class="pl-bulk-r">
+            <label>Courier charged you &#8377;<input type="text" inputmode="decimal" id="pl-bulk-ship" placeholder="160"></label>
+            <label>COD remittance &#8377;<input type="text" inputmode="decimal" id="pl-bulk-fee" placeholder="leave blank to skip"></label>
+            <label>Packaging &#8377;<input type="text" inputmode="decimal" id="pl-bulk-pack" placeholder="5"></label>
+            <button class="pl-btn pl-btn--ghost" onclick="plBulkFill()">Put into every row shown</button>
+          </div>
+          <p class="pl-note" style="margin:9px 0 0">This only types the figures into the boxes below &mdash; nothing is saved until you press <b>Save delivery charges</b>. A blank box here is skipped, and prepaid rows never get a COD fee.</p>
+        </div>
+
         <div class="pl-filters" style="border:0;padding:0;margin-bottom:14px">
           <button class="pl-rbtn on" data-s="shipped" onclick="plShipFilter('shipped')">Shipped only</button>
           <button class="pl-rbtn" data-s="missing" onclick="plShipFilter('missing')">Missing a cost</button>
