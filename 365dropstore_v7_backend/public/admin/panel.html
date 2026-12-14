@@ -10,7 +10,7 @@
   <button class="atab" onclick="apTab('lifeline')">🔎 Customer Lifeline</button>
   <button class="atab act" onclick="apTab('products')">Products</button>
   <button class="atab" onclick="apTab('lowstock')">Low Stock <span class="atab-n" id="ls-tabn"></span></button>
-  <button class="atab" onclick="apTab('dashboard')">Dashboard</button>
+  <button class="atab" onclick="apTab('dashboard')">Dashboard</button><button class="atab" onclick="apTab('pnl')">P&amp;L</button>
   <button class="atab" onclick="apTab('sequence')">Sequence</button>
   <button class="atab" onclick="apTab('orders')">Orders</button>
   <button class="atab" onclick="apTab('add')">Add / Edit</button>
@@ -113,6 +113,266 @@
         <div id="dash-cust-top"></div>
       </div>
     </div>
+  </div>
+  <div id="tab-pnl" class="apsec" style="display:none">
+    <p class="pl-kick">365 Drop Store · Finance</p>
+    <div class="pl-head">
+      <div>
+        <h3 class="pl-h1">Profit &amp; Loss</h3>
+        <p class="pl-sub" id="pl-sub">Loading from the backend…</p>
+      </div>
+    </div>
+
+    <div class="pl-filters" id="pl-filters">
+      <button class="pl-rbtn on" data-r="all"   onclick="plRange('all')">All time</button>
+      <button class="pl-rbtn"    data-r="90d"   onclick="plRange('90d')">Last 90 days</button>
+      <button class="pl-rbtn"    data-r="30d"   onclick="plRange('30d')">Last 30 days</button>
+      <button class="pl-rbtn"    data-r="month" onclick="plRange('month')">This month</button>
+      <span class="pl-spacer"></span>
+      <button class="pl-ghost" onclick="plExportCSV()">Export CSV</button>
+      <button class="pl-ghost" onclick="loadPnl(true)">Refresh</button>
+    </div>
+
+    <!-- hero + kpis -->
+    <div class="pl-card">
+      <div class="pl-hero">
+        <span class="pl-hero-v" id="pl-hero-v">—</span>
+        <span class="pl-hero-l" id="pl-hero-l">GMV · all time</span>
+      </div>
+      <p class="pl-note" id="pl-hero-note" style="margin:8px 0 0">
+        Paid orders only — <strong>confirmed</strong> and <strong>fulfilled</strong>.
+        Abandoned checkouts are never counted as revenue.
+      </p>
+      <div class="pl-kpis" id="pl-kpis"></div>
+    </div>
+
+    <!-- what is measured and what is not -->
+    <div class="pl-card">
+      <h4 class="pl-h2">What this P&amp;L is standing on</h4>
+      <p class="pl-note">Every figure below is only as good as what has been entered.
+        A cost nobody has typed in shows as <span class="pl-na">not entered</span>, never as zero.</p>
+      <div class="pl-meters" id="pl-cov"></div>
+    </div>
+
+    <!-- waterfall -->
+    <div class="pl-card">
+      <h4 class="pl-h2">GMV down to EBITDA</h4>
+      <p class="pl-note" id="pl-wf-note">Each line is measured from the backend unless marked otherwise.</p>
+      <div class="pl-wf" id="pl-wf"></div>
+      <div id="pl-wf-block"></div>
+    </div>
+
+    <!-- time series -->
+    <div class="pl-grid2">
+      <div class="pl-card">
+        <h4 class="pl-h2">GMV by month</h4>
+        <p class="pl-note">Paid orders, placed date, Asia/Kolkata.</p>
+        <div id="pl-ch-gmv"></div>
+      </div>
+      <div class="pl-card">
+        <h4 class="pl-h2">Units sold by month</h4>
+        <p class="pl-note">Shown apart from GMV on purpose — two scales on one axis would invent a trend.</p>
+        <div id="pl-ch-units"></div>
+      </div>
+    </div>
+
+    <!-- splits -->
+    <div class="pl-grid2">
+      <div class="pl-card">
+        <h4 class="pl-h2">Where the money came from</h4>
+        <p class="pl-note">GMV by channel, largest first.</p>
+        <div class="pl-rank" id="pl-rank-channel"></div>
+      </div>
+      <div class="pl-card">
+        <h4 class="pl-h2">How they paid</h4>
+        <p class="pl-note">GMV by payment mode, largest first.</p>
+        <div class="pl-rank" id="pl-rank-pay"></div>
+      </div>
+    </div>
+
+    <div class="pl-card">
+      <h4 class="pl-h2">Courier mix &amp; what shipping cost</h4>
+      <p class="pl-note" id="pl-courier-note">Orders that carry a courier, largest first.</p>
+      <div class="pl-rank" id="pl-rank-courier"></div>
+    </div>
+
+    <!-- gst -->
+    <div class="pl-card">
+      <h4 class="pl-h2">GST — accounting view, not a real-money view</h4>
+      <p class="pl-note" id="pl-gst-note"></p>
+      <div id="pl-gst"></div>
+    </div>
+
+    <!-- month table -->
+    <div class="pl-card">
+      <h4 class="pl-h2">Month by month</h4>
+      <p class="pl-note">The whole table, so nothing is hidden behind a chart.</p>
+      <div class="pl-tw"><table class="pl-t" id="pl-table"></table></div>
+    </div>
+
+    <h3 class="pl-h1" style="font-size:clamp(20px,3vw,28px);margin:38px 0 6px">Enter the costs</h3>
+    <p class="pl-sub">Blank means “not entered”. Saving a blank box never writes a zero.</p>
+
+    <!-- buying prices -->
+    <details class="pl-acc" id="pl-acc-cost">
+      <summary><span>Buying price per product
+        <small>The one that matters most — nothing below gross margin works without it.</small></span></summary>
+      <div class="pl-acc-b">
+        <p class="pl-note">
+          A buying price is saved as a <strong>batch</strong> with a date it applies from, so when your
+          supplier price moves, old orders keep the cost they really had.
+          For your first entry leave the date at <strong>5 Jul 2026</strong> (your first order) so it
+          covers all the history.
+        </p>
+        <div class="pl-fgrid" style="margin-bottom:16px">
+          <div class="pl-f"><label>Applies from</label>
+            <input type="date" class="pl-in" id="pl-cost-from" value="2026-07-05"></div>
+          <div class="pl-f"><label>Supplier (optional)</label>
+            <input type="text" class="pl-in pl-in--txt" id="pl-cost-supplier" placeholder="Supplier name"></div>
+          <div class="pl-f"><label>Bill / lot ref (optional)</label>
+            <input type="text" class="pl-in pl-in--txt" id="pl-cost-batch" placeholder="Bill no."></div>
+          <div class="pl-f"><label>Sort by</label>
+            <select class="pl-sel" id="pl-cost-sort" onchange="renderCostGrid()">
+              <option value="units">Best sellers first</option>
+              <option value="missing">Missing cost first</option>
+              <option value="name">Name</option>
+            </select></div>
+        </div>
+        <div class="pl-tw"><table class="pl-t" id="pl-cost-grid"></table></div>
+        <div class="pl-bar">
+          <button class="pl-btn" id="pl-cost-save" onclick="saveCostGrid()">Save buying prices</button>
+          <button class="pl-btn pl-btn--ghost" onclick="plFillDown()">Copy first value down</button>
+          <span class="pl-kpi-n" id="pl-cost-status"></span>
+        </div>
+      </div>
+    </details>
+
+    <!-- per-order shipping -->
+    <details class="pl-acc" id="pl-acc-ship">
+      <summary><span>Delivery charge per order
+        <small>What the courier charged you, and the COD remittance fee.</small></span></summary>
+      <div class="pl-acc-b">
+        <p class="pl-note">Only orders that were actually shipped need a figure. Leave the rest blank.</p>
+        <div class="pl-filters" style="border:0;padding:0;margin-bottom:14px">
+          <button class="pl-rbtn on" data-s="shipped" onclick="plShipFilter('shipped')">Shipped only</button>
+          <button class="pl-rbtn" data-s="missing" onclick="plShipFilter('missing')">Missing a cost</button>
+          <button class="pl-rbtn" data-s="all" onclick="plShipFilter('all')">All paid orders</button>
+        </div>
+        <div class="pl-tw"><table class="pl-t" id="pl-ship-grid"></table></div>
+        <div class="pl-bar">
+          <button class="pl-btn" id="pl-ship-save" onclick="saveShipGrid()">Save delivery charges</button>
+          <span class="pl-kpi-n" id="pl-ship-status"></span>
+        </div>
+      </div>
+    </details>
+
+    <!-- returns -->
+    <details class="pl-acc">
+      <summary><span>Returns, RTO and exchanges
+        <small>Each one with what it cost you.</small></span></summary>
+      <div class="pl-acc-b">
+        <div class="pl-fgrid">
+          <div class="pl-f"><label>Order ID (optional)</label><input type="text" class="pl-in pl-in--txt" id="pl-r-order" placeholder="DS-…"></div>
+          <div class="pl-f"><label>Kind</label><select class="pl-sel" id="pl-r-kind">
+            <option value="return">Return</option><option value="rto">RTO (came back)</option>
+            <option value="exchange">Exchange</option><option value="refused">Refused at door</option></select></div>
+          <div class="pl-f"><label>Date</label><input type="date" class="pl-in" id="pl-r-date"></div>
+          <div class="pl-f"><label>Units</label><input type="text" class="pl-in" id="pl-r-units" value="1"></div>
+          <div class="pl-f"><label>Refunded to customer ₹</label><input type="text" class="pl-in" id="pl-r-refund" placeholder="0"></div>
+          <div class="pl-f"><label>Return shipping cost ₹</label><input type="text" class="pl-in" id="pl-r-ship" placeholder="blank = unknown"></div>
+          <div class="pl-f"><label>Fee you charged ₹</label><input type="text" class="pl-in" id="pl-r-fee" placeholder="199 / 299"></div>
+          <div class="pl-f"><label>Reason</label><input type="text" class="pl-in pl-in--txt" id="pl-r-reason" placeholder="Size issue"></div>
+        </div>
+        <div class="pl-bar">
+          <label class="pl-chk"><input type="checkbox" id="pl-r-restock"> Stock came back sellable</label>
+          <button class="pl-btn" onclick="savePnlReturn()">Add return</button>
+        </div>
+        <div class="pl-tw" style="margin-top:16px"><table class="pl-t" id="pl-r-list"></table></div>
+      </div>
+    </details>
+
+    <!-- losses -->
+    <details class="pl-acc">
+      <summary><span>Fraud, damage and write-offs
+        <small>Money gone that is not a return.</small></span></summary>
+      <div class="pl-acc-b">
+        <div class="pl-fgrid">
+          <div class="pl-f"><label>Date</label><input type="date" class="pl-in" id="pl-l-date"></div>
+          <div class="pl-f"><label>What happened</label><select class="pl-sel" id="pl-l-cat">
+            <option value="fraud">Fraud</option><option value="theft">Theft</option>
+            <option value="damage">Damaged stock</option><option value="courier_lost">Courier lost the parcel</option>
+            <option value="write_off">Write-off</option><option value="other">Other</option></select></div>
+          <div class="pl-f"><label>Amount ₹</label><input type="text" class="pl-in" id="pl-l-amt" placeholder="0"></div>
+          <div class="pl-f"><label>Order ID (optional)</label><input type="text" class="pl-in pl-in--txt" id="pl-l-order" placeholder="DS-…"></div>
+          <div class="pl-f"><label>Note</label><input type="text" class="pl-in pl-in--txt" id="pl-l-note" placeholder="What happened"></div>
+        </div>
+        <div class="pl-bar"><button class="pl-btn" onclick="savePnlLoss()">Add loss</button></div>
+        <div class="pl-tw" style="margin-top:16px"><table class="pl-t" id="pl-l-list"></table></div>
+      </div>
+    </details>
+
+    <!-- opex -->
+    <details class="pl-acc">
+      <summary><span>Monthly running costs
+        <small>Rent, salary, ads, packaging, software. Needed for EBITDA.</small></span></summary>
+      <div class="pl-acc-b">
+        <div class="pl-fgrid">
+          <div class="pl-f"><label>Month</label><input type="month" class="pl-in" id="pl-o-month"></div>
+          <div class="pl-f"><label>Category</label><select class="pl-sel" id="pl-o-cat">
+            <option value="rent">Rent</option><option value="salary">Salary / wages</option>
+            <option value="marketing">Marketing / ads</option><option value="packaging">Packaging</option>
+            <option value="software">Software</option><option value="transport">Transport</option>
+            <option value="other">Other</option></select></div>
+          <div class="pl-f"><label>Amount ₹</label><input type="text" class="pl-in" id="pl-o-amt" placeholder="0"></div>
+          <div class="pl-f"><label>Note</label><input type="text" class="pl-in pl-in--txt" id="pl-o-note" placeholder="Optional"></div>
+        </div>
+        <div class="pl-bar"><button class="pl-btn" onclick="savePnlOpex()">Add running cost</button></div>
+        <div class="pl-tw" style="margin-top:16px"><table class="pl-t" id="pl-o-list"></table></div>
+      </div>
+    </details>
+
+    <!-- courier rate card -->
+    <details class="pl-acc">
+      <summary><span>Courier rate card
+        <small>So shipping can be estimated instead of typed for every order.</small></span></summary>
+      <div class="pl-acc-b">
+        <p class="pl-note">Anything estimated from this card is labelled
+          <span class="pl-tag pl-tag--e">estimated</span> on the dashboard, never shown as measured.</p>
+        <div class="pl-fgrid">
+          <div class="pl-f"><label>Courier</label><select class="pl-sel" id="pl-c-name">
+            <option>Delhivery</option><option>Blue Dart</option><option>Other</option></select></div>
+          <div class="pl-f"><label>Zone</label><select class="pl-sel" id="pl-c-zone">
+            <option value="all">Everywhere</option><option value="ncr">Delhi NCR</option>
+            <option value="rest">Rest of India</option></select></div>
+          <div class="pl-f"><label>Cost per parcel ₹</label><input type="text" class="pl-in" id="pl-c-base" placeholder="0"></div>
+          <div class="pl-f"><label>COD fee flat ₹</label><input type="text" class="pl-in" id="pl-c-codf" placeholder="0"></div>
+          <div class="pl-f"><label>COD fee %</label><input type="text" class="pl-in" id="pl-c-codp" placeholder="0"></div>
+          <div class="pl-f"><label>Applies from</label><input type="date" class="pl-in" id="pl-c-from"></div>
+        </div>
+        <div class="pl-bar"><button class="pl-btn" onclick="savePnlRate()">Add rate</button></div>
+        <div class="pl-tw" style="margin-top:16px"><table class="pl-t" id="pl-c-list"></table></div>
+      </div>
+    </details>
+
+    <!-- settings -->
+    <details class="pl-acc">
+      <summary><span>GST &amp; payment rates
+        <small>Used for the accounting view only.</small></span></summary>
+      <div class="pl-acc-b">
+        <p class="pl-note">Indian apparel GST is <strong>5%</strong> up to the threshold and
+          <strong>12%</strong> above it. Your prices sit either side of ₹1,000, so both apply.
+          You do not show GST on the invoice, so the dashboard treats your price as GST-inclusive.
+          <strong>This is a model to help you plan — not tax advice, and nothing here goes on the site.</strong></p>
+        <div class="pl-fgrid">
+          <div class="pl-f"><label>GST % below threshold</label><input type="text" class="pl-in" id="pl-s-low"></div>
+          <div class="pl-f"><label>GST % above threshold</label><input type="text" class="pl-in" id="pl-s-high"></div>
+          <div class="pl-f"><label>Threshold ₹</label><input type="text" class="pl-in" id="pl-s-thr"></div>
+          <div class="pl-f"><label>Razorpay fee % (incl GST)</label><input type="text" class="pl-in" id="pl-s-rzp"></div>
+          <div class="pl-f"><label>Default packaging cost ₹</label><input type="text" class="pl-in" id="pl-s-pack"></div>
+        </div>
+        <div class="pl-bar"><button class="pl-btn" onclick="savePnlSettings()">Save rates</button></div>
+      </div>
+    </details>
   </div>
   <div id="tab-orders" class="apsec" style="display:none">
     <div style="border:1px solid rgba(37,211,102,.4);background:rgba(37,211,102,.06);border-radius:12px;padding:16px;margin-bottom:18px">
