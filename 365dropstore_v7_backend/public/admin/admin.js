@@ -3084,6 +3084,15 @@ function plN(n){return (n===null||n===undefined||!isFinite(n))?"—":Number(n).t
 function plPc(a,b){return (!b)?"—":(a/b*100).toFixed(1)+"%";}
 function plEsc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function plNA(t){return '<span class="pl-na">'+plEsc(t||"not entered")+'</span>';}
+/* "2026-12-15" -> "15 Dec 2026". Parsed by hand: new Date("2026-12-15")
+   is read as UTC, which can show the day before in IST. */
+function plDay(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||"").trim());
+  if(!m)return String(iso||"");
+  const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return Number(m[3])+" "+MON[Number(m[2])-1]+" "+m[1];
+}
+
 function plMonthName(m){const d=new Date(m+"T00:00:00");
   return d.toLocaleDateString("en-IN",{month:"short",year:"2-digit"});}
 
@@ -3161,6 +3170,14 @@ function plTotals(){
     if(r.category==="payment_fees")t.opex_payfee+=Number(r.amount||0);
     else {t.opex_n++;t.opex+=Number(r.amount||0);}});
 
+  // "He has no running costs" and "nobody has entered any" are different facts.
+  // Only an explicit confirmation from him counts; an empty table never does.
+  const _cfg=(_pnl&&_pnl.settings)||{};
+  t.opex_nil    = _cfg.opex_nil_confirmed===true;
+  t.opex_nil_on = _cfg.opex_nil_confirmed_on||null;
+  t.opex_nil_note=_cfg.opex_nil_note||"";
+  t.opex_known  = t.opex_n>0 || t.opex_nil;
+
   t.payfee_total=t.payfee+t.opex_payfee;   // attributed + unattributed, all measured
   t.aov=t.orders?t.gmv/t.orders:0;
   t.cogs_cov=t.units?t.units_costed/t.units:0;
@@ -3175,8 +3192,40 @@ function plGaps(t){
   else if(t.cogs_cov<1) g.push({k:"cogs",s:"Buying price covers only "+plPc(t.units_costed,t.units)+" of units sold ("+plN(t.units_costed)+" of "+plN(t.units)+"). A part-filled cost makes profit look better than it is."});
   if(t.shipped>0&&t.ship_entered===0) g.push({k:"ship",s:"No delivery charge has been entered for any of the "+plN(t.shipped)+" shipped orders."});
   else if(t.ship_entered<t.shipped) g.push({k:"ship",s:"Delivery charge entered for "+plN(t.ship_entered)+" of "+plN(t.shipped)+" shipped orders."});
-  if(t.opex_n===0) g.push({k:"opex",s:"No running costs (rent, salary, ads) have been entered, so EBITDA is not a real EBITDA."});
+  if(!t.opex_known) g.push({k:"opex",s:"No running costs (rent, salary, ads) have been entered, so EBITDA is not a real EBITDA."});
   return g;
+}
+
+/* The "no running costs" confirmation. Writes only what he ticked; the date
+   is stamped server-side so it cannot be back-dated from here. */
+function plSaveNil(){
+  const chk=document.getElementById("pl-nil-chk");
+  if(!chk)return;
+  const on=chk.checked;
+  chk.disabled=true;
+  plFn("saveSettings",{opex_nil_confirmed:on,
+        opex_nil_note:on?"Confirmed in the admin panel: no rent, no salary, no ad spend.":null})
+    .then(()=>{showToast(on?"Noted - no running costs. EBITDA can now be worked out."
+                           :"Unticked. EBITDA is blocked again until running costs are entered.");
+      _pnl=null;return loadPnl(true);})
+    .catch(e=>{chk.checked=!on;showToast("Could not save: "+e.message);})
+    .finally(()=>{chk.disabled=false;});
+}
+/* Put the saved state back on screen, so the tick is never out of step with
+   what the backend actually holds. */
+function plSyncNil(t){
+  const chk=document.getElementById("pl-nil-chk"),
+        box=document.getElementById("pl-nil-box"),
+        st =document.getElementById("pl-nil-state");
+  if(!chk||!box)return;
+  chk.checked=!!t.opex_nil;
+  box.classList.toggle("on",!!t.opex_nil);
+  if(st){
+    st.textContent = t.opex_n
+      ? plN(t.opex_n)+" running-cost entr"+(t.opex_n===1?"y":"ies")+" recorded, so this is not needed."
+      : (t.opex_nil ? ("Confirmed"+(t.opex_nil_on?" on "+plDay(t.opex_nil_on):"")+" - running costs count as zero, not as missing.")
+                    : "");
+  }
 }
 
 /* ---------- render ---------- */
@@ -3188,7 +3237,7 @@ function renderPnl(){
     const gen=_pnl.generated_at?new Date(_pnl.generated_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
     sub.textContent="Read live from the backend"+(gen?" · "+gen:"")+" · "+plRangeLabel();
   }
-  plHero(t); plCoverage(t); plWaterfall(t,gaps);
+  plHero(t); plCoverage(t); plWaterfall(t,gaps); plSyncNil(t);
   plChartGmv(); plChartUnits(); plRanks(t); plGst(t); plMonthTable();
   plFillForms();
 }
@@ -3217,7 +3266,8 @@ function plCoverage(t){
     {n:"Buying price entered",a:t.units_costed,b:t.units,u:"units"},
     {n:"Delivery charge entered",a:t.ship_entered,b:t.shipped,u:"shipped orders"},
     {n:"Payment fee measured",a:t.payfee_known,b:t.orders,u:"orders"},
-    {n:"Running costs entered",a:t.opex_n,b:null,u:"months with a figure"},
+    {n:"Running costs entered",a:t.opex_n,b:null,
+     u:t.opex_n?"months with a figure":(t.opex_nil?"confirmed nil - none to enter":"months with a figure")},
     {n:"Returns recorded",a:t.returns_n,b:null,u:"records"}
   ];
   document.getElementById("pl-cov").innerHTML=m.map(x=>{
@@ -3258,10 +3308,14 @@ function plWaterfall(t,gaps){
   const contribBlocked = blocked || !t.ship_entered;
   push("Contribution", contribBlocked?"blocked — needs cost of goods and delivery charges":"what each sale leaves after every variable cost",
        contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses),"sum","pl-sum");
-  push("Less running costs", t.opex_n?("rent, salary, ads etc across "+plN(t.opex_n)+" entries"):"not entered",
-       t.opex_n?-t.opex:null,"cost","");
+  push("Less running costs",
+       t.opex_n ? ("rent, salary, ads etc across "+plN(t.opex_n)+" entries")
+                : (t.opex_nil ? ("confirmed nil"+(t.opex_nil_on?" on "+plDay(t.opex_nil_on):"")+" - no rent, salary or ad spend")
+                              : "not entered"),
+       (t.opex_n||t.opex_nil)?(t.opex?-t.opex:0):null,"cost","");   // -0 prints as "-0"
 
-  const ebBlocked = contribBlocked || !t.opex_n;
+
+  const ebBlocked = contribBlocked || !t.opex_known;
   push("EBITDA", ebBlocked?"cannot be computed yet — see below":"earnings before interest, tax, depreciation and amortisation",
        ebBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.opex),"final","pl-final");
 

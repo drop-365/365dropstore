@@ -11,7 +11,7 @@
 //   saveProductCosts  -> bulk upsert of buying prices (one batch per product)
 //   orderCostRows     -> paid orders with their cost row, for shipping entry
 //   saveOrderCosts    -> bulk upsert of per-order shipping / COD / packaging
-//   saveSettings      -> GST + Razorpay rates
+//   saveSettings      -> GST + Razorpay rates + the no-running-costs confirmation
 //   saveReturn / deleteReturn / returnsForOrders (returns + losses per order)
 //   saveLoss   / deleteLoss
 //   saveOpex   / deleteOpex
@@ -276,6 +276,16 @@ Deno.serve(async (req) => {
         }
         if (typeof body.gst_registered === "boolean") p.gst_registered = body.gst_registered;
         if (typeof body.gst_charged_on_invoice === "boolean") p.gst_charged_on_invoice = body.gst_charged_on_invoice;
+        // "I have no running costs" is a statement he makes, never something
+        // inferred from an empty table. Stamp the date so a stale one shows.
+        if (typeof body.opex_nil_confirmed === "boolean") {
+          p.opex_nil_confirmed = body.opex_nil_confirmed;
+          p.opex_nil_confirmed_on = body.opex_nil_confirmed
+            ? new Date().toISOString().slice(0, 10)
+            : null;
+          if (!body.opex_nil_confirmed) p.opex_nil_note = null;
+        }
+        if (body.opex_nil_note !== undefined) p.opex_nil_note = str(body.opex_nil_note, 300);
         const { error } = await sb.from("finance_settings").update(p).eq("id", 1);
         if (error) return json({ error: error.message }, 500);
         return json({ success: true });
