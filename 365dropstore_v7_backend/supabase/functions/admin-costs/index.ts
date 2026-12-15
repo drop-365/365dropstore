@@ -13,7 +13,7 @@
 //   saveOrderCosts    -> bulk upsert of per-order shipping / COD / packaging
 //   saveSettings      -> GST + Razorpay rates + the no-running-costs confirmation
 //   saveReturn / deleteReturn / returnsForOrders (returns + losses per order)
-//   saveLoss   / deleteLoss
+//   saveLoss   / deleteLoss  (loss = goods + delivery + packaging, plus a remedy)
 //   saveOpex   / deleteOpex
 //   saveCourierRate / deleteCourierRate
 
@@ -306,7 +306,30 @@ Deno.serve(async (req) => {
           fee_charged: money(body.fee_charged) ?? 0,
           restocked: body.restocked === true,
           note: str(body.note, 300),
+
+          // What came BACK. Copied off the order's own items by the panel, so
+          // a return always names the jeans it is about, not just "1 item".
+          item_name: str(body.item_name, 200),
+          item_pid:  str(body.item_pid, 80),
+          item_size: str(body.item_size, 40),
+
+          // What went OUT in its place. All null on a plain return: nothing
+          // was sent, and that is a different state from "sent, cost unknown".
+          out_item_name: str(body.out_item_name, 200),
+          out_item_pid:  str(body.out_item_pid, 80),
+          out_item_size: str(body.out_item_size, 40),
+          out_cost_goods:     money(body.out_cost_goods),
+          out_shipping_cost:  money(body.out_shipping_cost),
+          out_packaging_cost: money(body.out_packaging_cost),
         };
+        const RESOLUTIONS = ["refund", "replacement", "credit", "none", "rejected"];
+        row.resolution = RESOLUTIONS.includes(body.resolution) ? body.resolution : null;
+
+        // An exchange that names nothing going out is a half-filled record:
+        // refuse it rather than let it read as a free swap later.
+        if (kind === "exchange" && !row.out_item_name) {
+          return json({ error: "An exchange needs the item going back out. Pick it from the catalogue." }, 400);
+        }
         // Where the return has got to. The DB also constrains this.
         const STATES = ["requested", "picked_up", "received", "refunded", "closed", "rejected"];
         if (STATES.includes(body.status)) row.status = body.status;
@@ -350,16 +373,72 @@ Deno.serve(async (req) => {
 
       /* ---------------- write: losses ---------------- */
       case "saveLoss": {
-        const amount = money(body.amount);
-        if (amount === null) return json({ error: "Amount is required" }, 400);
         const cats = ["fraud", "theft", "damage", "courier_lost", "write_off", "other"];
+
+        // A loss on a parcel is three things we already paid for: the jeans,
+        // the courier leg that carried it, and the packaging. The panel sends
+        // the parts; the total is only COMPUTED when every part is a real
+        // entered figure. A missing part is never treated as zero — it is
+        // refused, and the founder is told which one is missing.
+        const goods = money(body.cost_goods);
+        const deliv = money(body.cost_delivery);
+        const pack  = money(body.cost_packaging);
+        const typed = money(body.amount);
+
+        let amount: number;
+        let computed = false;
+        if (typed !== null) {
+          amount = typed;                       // he typed the figure himself
+        } else if (goods !== null && deliv !== null && pack !== null) {
+          amount = Math.round((goods + deliv + pack) * 100) / 100;
+          computed = true;
+        } else {
+          const missing = [
+            goods === null ? "the buying price of the item" : null,
+            deliv === null ? "the delivery charge" : null,
+            pack  === null ? "the packaging cost" : null,
+          ].filter(Boolean);
+          return json({
+            error: "Can't total this loss — " + missing.join(" and ") +
+                   " is not entered. Enter it, or type the loss amount yourself.",
+          }, 400);
+        }
+
+        const REMEDIES = ["reship", "refund", "none"];
+        const remedy = REMEDIES.includes(body.remedy) ? body.remedy : null;
+
         const row: any = {
           occurred_on: cleanDate(body.occurred_on, new Date().toISOString().slice(0, 10)),
           category: cats.includes(body.category) ? body.category : "other",
           amount,
+          amount_is_computed: computed,
+          cost_goods: goods,
+          cost_delivery: deliv,
+          cost_packaging: pack,
           order_id: str(body.order_id, 80),
           note: str(body.note, 300),
+
+          item_name: str(body.item_name, 200),
+          item_pid:  str(body.item_pid, 80),
+          item_size: str(body.item_size, 40),
+
+          // What we did for the customer afterwards, and what THAT cost.
+          // Kept apart from the loss itself so the P&L can show both.
+          remedy,
+          remedy_refund: remedy === "refund" ? money(body.remedy_refund) : null,
+          out_item_name: remedy === "reship" ? str(body.out_item_name, 200) : null,
+          out_item_pid:  remedy === "reship" ? str(body.out_item_pid, 80) : null,
+          out_item_size: remedy === "reship" ? str(body.out_item_size, 40) : null,
+          out_cost_goods:     remedy === "reship" ? money(body.out_cost_goods) : null,
+          out_shipping_cost:  remedy === "reship" ? money(body.out_shipping_cost) : null,
+          out_packaging_cost: remedy === "reship" ? money(body.out_packaging_cost) : null,
         };
+        if (remedy === "reship" && !row.out_item_name) {
+          return json({ error: "Reshipping needs the item you are sending. Pick it from the catalogue." }, 400);
+        }
+        if (remedy === "refund" && row.remedy_refund === null) {
+          return json({ error: "How much did you refund? Enter it, or pick a different remedy." }, 400);
+        }
         const q = body.id
           ? await sb.from("business_losses").update(row).eq("id", body.id)
           : await sb.from("business_losses").insert(row);

@@ -785,3 +785,76 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .pl-nil-l b{font-weight:700}
 #ap .pl-nil.on{background:rgba(21,96,155,.07);border-color:rgba(21,96,155,.3)}
 #ap #pl-nil-state{margin:8px 0 0;font-weight:600;color:var(--pl-pos)}
+
+/* ===== THE RETURNS LOOP — item in / item out ================================
+   Everything here is scoped under #ap on purpose. admin.css carries
+   `#ag *,#ap *{color:inherit}` which is an ID rule (1,0,0) and beats any
+   plain class selector, so an unscoped `.ret-x{color:...}` renders as
+   black-on-black. Scope every new admin rule the same way.
+   ========================================================================= */
+#ap .ret-flow{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 4px;
+  font-size:12px;line-height:1.5}
+#ap .ret-back{color:#15609B}
+#ap .ret-back b{color:#0E4876}
+#ap .ret-fwd{color:#1E7A48}
+#ap .ret-fwd b{color:#15603A}
+#ap .ret-fwd.ret-none{color:#6B665F;font-style:italic}
+#ap .ret-resn{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;
+  padding:2px 7px;border-radius:999px;background:rgba(20,19,18,.06);
+  color:#5a5651;font-weight:700}
+
+#ap .ret-sop{margin:10px 0 0;padding:9px 12px;border-radius:8px;
+  background:rgba(21,96,155,.06);border:1px solid rgba(21,96,155,.2);
+  font-size:12px;line-height:1.55;color:#214f74}
+
+#ap .ret-out{margin-top:12px;padding:12px 13px;border-radius:10px;
+  background:rgba(30,122,72,.05);border:1px solid rgba(30,122,72,.26)}
+#ap .ret-out-h{font-size:12px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:#15603A;margin-bottom:9px}
+
+#ap .ret-total{margin:11px 0 0;padding:9px 12px;border-radius:8px;
+  font-size:12.5px;line-height:1.5;background:rgba(20,19,18,.05);
+  border:1px solid rgba(20,19,18,.1);color:#5a5651}
+#ap .ret-total b{color:#141312;font-weight:800}
+#ap .ret-total-ok{background:rgba(21,96,155,.07);border-color:rgba(21,96,155,.3);color:#214f74}
+#ap .ret-total-ok b{color:#15609B}
+#ap .ret-total-bad{background:rgba(192,57,43,.06);border-color:rgba(192,57,43,.3);color:#8E2C21}
+#ap .ret-total-bad b{color:#C0392B}
+
+#ap .ret-start-rto{border-color:rgba(21,96,155,.32);color:#15609B}
+
+/* ===== THE SOP CARD — the five cases, above the orders list ============== */
+#ap .sop{margin:0 0 16px;border:1px solid var(--line);border-radius:12px;
+  background:#FBFAF8;overflow:hidden}
+#ap .sop-h{display:flex;align-items:center;gap:9px;width:100%;
+  padding:12px 15px;background:none;border:0;cursor:pointer;text-align:left;
+  font-family:inherit;font-size:13px;font-weight:800;letter-spacing:.02em;color:#141312}
+#ap .sop-h:hover{background:rgba(20,19,18,.03)}
+#ap .sop-h small{font-weight:500;color:#5F5B55;font-size:11.5px;letter-spacing:0}
+#ap .sop-b{display:none;padding:0 15px 15px;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:11px}
+#ap .sop.on .sop-b{display:grid}
+#ap .sop-c{padding:11px 12px;border-radius:9px;background:#F4F1EC;
+  border:1px solid rgba(20,19,18,.08)}
+#ap .sop-c h5{margin:0 0 5px;font-size:11px;letter-spacing:.09em;
+  text-transform:uppercase;font-weight:800;color:#15609B}
+#ap .sop-c.sop-bad h5{color:#C0392B}
+#ap .sop-c p{margin:0 0 6px;font-size:12px;line-height:1.55;color:#4a4642}
+#ap .sop-c p:last-child{margin-bottom:0}
+#ap .sop-c b{color:#141312;font-weight:700}
+#ap .sop-c .sop-money{font-size:11.5px;color:#5F5B55;font-style:italic}
+
+/* ===== THE RETURN / LOSS CARDS MUST READ IN ALL FOUR THEMES ================
+   These cards were written for #ap[data-theme="light"] only: dark ink on a
+   TRANSLUCENT tint. On mono / ocean / the default dark theme that tint lets
+   #0F0F0F through, and the figures — ₹200, ₹740, "Refund the money" — render
+   at 1.03:1. Invisible, not merely dim.
+   Pinning an OPAQUE light surface makes the card read the same whichever
+   theme is on, which is what the ink inside it already assumed.
+   ========================================================================= */
+#ap .ret-row{background:#EEF3F8;color:#141312}
+#ap .ret-row.ret-loss{background:#FAEEEC;color:#141312}
+#ap .ret-wrap{color:#141312}
+#ap .ret-fwd{color:#176638}        /* 1E7A48 was 4.3:1 on the new surface */
+#ap .ret-fwd b{color:#114D2C}
+#ap .ret-hint{color:#6B665F}       /* was #8a857f — 3.66:1 on white */
