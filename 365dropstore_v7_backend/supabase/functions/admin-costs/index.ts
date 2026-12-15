@@ -312,6 +312,11 @@ Deno.serve(async (req) => {
           item_name: str(body.item_name, 200),
           item_pid:  str(body.item_pid, 80),
           item_size: str(body.item_size, 40),
+          // What the pair coming back cost US. Credited against the P&L only
+          // when restocked: one pair in, one pair out, so on an exchange the
+          // two buying prices cancel and the real cost is the couriers, the
+          // packaging and whatever was refunded, less the exchange fee.
+          item_cost_goods: money(body.item_cost_goods),
 
           // What went OUT in its place. All null on a plain return: nothing
           // was sent, and that is a different state from "sent, cost unknown".
