@@ -858,3 +858,35 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .ret-fwd{color:#176638}        /* 1E7A48 was 4.3:1 on the new surface */
 #ap .ret-fwd b{color:#114D2C}
 #ap .ret-hint{color:#6B665F}       /* was #8a857f — 3.66:1 on white */
+
+/* ---------------------------------------------------------------------------
+   The return/loss FORM, in all four themes.
+
+   Yesterday the saved ROWS were pinned to an opaque surface but the open form
+   was not, so on the three dark themes (#ap default, mono, ocean) its panels
+   let #0F0F0F through a 5–7% tint and the dark ink measured 1.03–2.4:1 —
+   invisible, not dim. The founder works in `light` so he never saw it. Every
+   surface the form draws is opaque from here, and the ink is fixed to match
+   it rather than inherited from the theme.
+   --------------------------------------------------------------------------- */
+#ap .ret-wrap{background:#FFFFFF;color:#141312;border-radius:10px;padding:12px 13px;
+  border-top:1px solid rgba(20,19,18,.10)}
+#ap .ret-f-h{color:#141312}
+#ap .ret-grid label{color:#4A4641}
+#ap .ret-f-note{color:#5F5B55}
+#ap .ret-chk{color:#4A4641}
+#ap .ret-grid input[type=text], #ap .ret-grid input[type=number],
+#ap .ret-grid input[type=date], #ap .ret-grid select{
+  background:#FFFFFF;color:#141312;border-color:rgba(20,19,18,.22)}
+#ap .ret-grid input::placeholder{color:#6B665F;opacity:1}
+
+#ap .ret-sop{background:#EEF3F8;border-color:rgba(21,96,155,.28);color:#1B3F5E}
+#ap .ret-out{background:#EDF5EF;border-color:rgba(30,122,72,.28)}
+#ap .ret-out-h{color:#114D2C}
+#ap .ret-total{background:#F3F2EF;border-color:rgba(20,19,18,.18);color:#3A3733}
+#ap .ret-total b{color:#141312}
+#ap .ret-total-ok{background:#EEF3F8;border-color:rgba(21,96,155,.32);color:#1B3F5E}
+#ap .ret-total-ok b{color:#114A78}
+#ap .ret-total-ok i{color:#2C5F8A;font-style:normal;font-weight:600}
+#ap .ret-total-bad{background:#FAEEEC;border-color:rgba(192,57,43,.32);color:#7A251B}
+#ap .ret-total-bad b{color:#8E2C21}

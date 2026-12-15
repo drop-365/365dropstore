@@ -2199,6 +2199,7 @@ function retOutProd(id,pfx){
   if(sz)sz.innerHTML=_retSizeOpts(pid,"");
   const cost=document.getElementById(pfx+"-outcost-"+id);
   if(cost&&!String(cost.value).trim()&&_prodCost&&_prodCost[pid]!=null)cost.value=_prodCost[pid];
+  retNet(id);
 }
 
 /* The block of "what goes back out", shared by an exchange and by a reship
@@ -2213,13 +2214,13 @@ function _retOutBlock(id,pfx,r){
       <label>Size
         <select id="${pfx}-outsize-${id}">${_retSizeOpts(pid,r.out_item_size||"")}</select></label>
       <label>What it cost us to buy <span class="ret-hint">blank = not entered</span>
-        <input id="${pfx}-outcost-${id}" type="text" inputmode="decimal" placeholder="blank = not entered" value="${r.out_cost_goods!=null?r.out_cost_goods:(_prodCost&&_prodCost[pid]!=null?_prodCost[pid]:"")}"></label>
+        <input id="${pfx}-outcost-${id}" type="text" inputmode="decimal" placeholder="blank = not entered" oninput="retNet('${_dspEsc(id)}')" value="${r.out_cost_goods!=null?r.out_cost_goods:(_prodCost&&_prodCost[pid]!=null?_prodCost[pid]:"")}"></label>
       <label>Courier to send it <span class="ret-hint">money out</span>
-        <input id="${pfx}-outship-${id}" type="text" inputmode="decimal" value="${r.out_shipping_cost!=null?r.out_shipping_cost:RET_DEF_SHIP}"></label>
+        <input id="${pfx}-outship-${id}" type="text" inputmode="decimal" oninput="retNet('${_dspEsc(id)}')" value="${r.out_shipping_cost!=null?r.out_shipping_cost:RET_DEF_SHIP}"></label>
       <label>Packaging <span class="ret-hint">money out</span>
-        <input id="${pfx}-outpack-${id}" type="text" inputmode="decimal" value="${r.out_packaging_cost!=null?r.out_packaging_cost:RET_DEF_PACK}"></label>
+        <input id="${pfx}-outpack-${id}" type="text" inputmode="decimal" oninput="retNet('${_dspEsc(id)}')" value="${r.out_packaging_cost!=null?r.out_packaging_cost:RET_DEF_PACK}"></label>
     </div>
-    <div class="ret-f-note">A second pair leaving the shelf is a second buying price. It is charged to this order in the P&amp;L, not hidden in the first sale.</div>
+    <div class="ret-f-note">A second pair leaves the shelf, so it is a second buying price &mdash; but when the pair coming back is restocked the two cancel, and the exchange costs you only the couriers and the bag.</div>
   </div>`;
 }
 function _retOutRead(id,pfx){
@@ -2228,6 +2229,33 @@ function _retOutRead(id,pfx){
   const p=((typeof products!=="undefined"&&products)?products:[]).find(x=>x.id===pid);
   return {out_item_pid:pid,out_item_name:p?(p.name||pid):"",out_item_size:g("outsize"),
           out_cost_goods:g("outcost"),out_shipping_cost:g("outship"),out_packaging_cost:g("outpack")};
+}
+
+/* The one figure that answers "what did this actually cost us?" — the same
+   ledger the form shows live, read off a saved row. A restocked pair credits
+   its buying price back, because we still have it. */
+function _retNetSpan(r){
+  const n=v=>(v===null||v===undefined||v==="")?null:Number(v);
+  const sendingOut=!!r.out_item_name;
+  let net=0; const miss=[];
+  const take=(v,what,sign)=>{ if(v===null){miss.push(what);return;} net+=sign*v; };
+  net+=Number(r.refund_amount||0);
+  take(n(r.return_shipping_cost),"the reverse courier",1);
+  if(sendingOut){
+    take(n(r.out_shipping_cost),"the courier out",1);
+    take(n(r.out_packaging_cost),"the packaging",1);
+    take(n(r.out_cost_goods),"the replacement's buying price",1);
+  }
+  if(r.restocked){
+    const inc=n(r.item_cost_goods);
+    if(inc===null)miss.push("the returned pair's buying price");
+    else net-=Math.min(inc,(sendingOut?(n(r.out_cost_goods)||0):0)+Number(r.refund_amount||0));
+  }
+  net-=Number(r.fee_charged||0);
+  if(miss.length)return '<span class="ret-na">not totalled — '+_dspEsc(miss.join(" and "))+' not entered</span>';
+  net=Math.round(net*100)/100;
+  return net<0 ? '<span class="ret-fwd">Left us <b>'+inr(-net)+'</b> ahead</span>'
+               : '<span>Cost us: <b>'+inr(net)+'</b></span>';
 }
 
 function _retWhat(r){
@@ -2267,6 +2295,7 @@ function _returnsBlock(o){
         <span>Refunded: <b>${inr(Number(r.refund_amount||0))}</b></span>
         ${r.out_item_name?`<span>Replacement cost us: <b>${outKnown?inr(outTot.reduce((a,b)=>a+Number(b),0)):'<span class="ret-na">part not entered</span>'}</b></span>`:""}
         <span>${r.restocked?"Back in stock":"Not restocked"}</span>
+        ${_retNetSpan(r)}
       </div>
     </div>`;
   }).join("");
@@ -2323,7 +2352,7 @@ function retKindChanged(id){
    is in front of him while he fills the form, not on another page. */
 const RET_SOP={
   "return":"Item comes back, money goes back. We pay the reverse courier. Nothing goes out. Tick restocked only if it is genuinely sellable again.",
-  "exchange":"Item comes back and a different one goes out. We pay BOTH courier legs plus packaging on the new parcel; the customer pays the exchange fee.",
+  "exchange":"Item comes back and a different one goes out. We pay BOTH courier legs plus packaging on the new parcel; the customer pays the exchange fee. If the pair coming back is restocked, the two buying prices cancel — one pair in, one pair out — so the jeans are not a cost at all.",
   "rto":"Never reached the customer and came back to us. Nothing goes out, the customer pays nothing. The forward leg is already on this order — enter the RETURN leg below. If it was COD, nothing was ever collected: mark the order Cancelled as well, or revenue stays overstated.",
   "refused":"Seen at the door and refused. Same money as an RTO: both legs on us. If the seal was broken, record it as a fraud instead so the courier claim has a record."
 };
@@ -2356,7 +2385,9 @@ function _retPaint(id,r){
       <label>What happened
         <select id="retf-kind-${id}" onchange="retKindChanged('${_dspEsc(id)}')">${opt(RET_KIND,kind)}</select></label>
       <label>Which item is coming back
-        <select id="retf-item-${id}">${_retItemOpts(o,selIdx)}</select></label>
+        <select id="retf-item-${id}" onchange="retItemChanged('${_dspEsc(id)}')">${_retItemOpts(o,selIdx)}</select></label>
+      <label>What that pair cost us <span class="ret-hint">credited back only if it is restocked</span>
+        <input id="retf-incost-${id}" type="text" inputmode="decimal" placeholder="blank = not entered" oninput="retNet('${_dspEsc(id)}')" value="${r.item_cost_goods!=null?r.item_cost_goods:(_prodCost&&_prodCost[_retItemFrom(o,selIdx).pid]!=null?_prodCost[_retItemFrom(o,selIdx).pid]:"")}"></label>
       <label>Where it has got to
         <select id="retf-status-${id}">${opt(RET_STATE,r.status||"requested")}</select></label>
       <label>How it closed <span class="ret-hint">leave open until it is settled</span>
@@ -2370,26 +2401,109 @@ function _retPaint(id,r){
       <label>Closed on <span class="ret-hint">leave blank if still open</span>
         <input id="retf-res-${id}" type="date" value="${_dspEsc(r.resolved_on||"")}"></label>
       <label>We paid the courier <span class="ret-hint">reverse leg, money out</span>
-        <input id="retf-ship-${id}" type="text" inputmode="decimal" placeholder="blank = not entered" value="${r.return_shipping_cost!=null?r.return_shipping_cost:""}"></label>
+        <input id="retf-ship-${id}" type="text" inputmode="decimal" placeholder="blank = not entered" oninput="retNet('${_dspEsc(id)}')" value="${r.return_shipping_cost!=null?r.return_shipping_cost:""}"></label>
       <label id="retf-feewrap-${id}" style="display:${kind==="exchange"?"block":"none"}">Exchange fee the customer paid <span class="ret-hint">money in</span>
-        <input id="retf-fee-${id}" type="text" inputmode="decimal" placeholder="0" value="${r.fee_charged!=null?r.fee_charged:""}"></label>
+        <input id="retf-fee-${id}" type="text" inputmode="decimal" placeholder="0" oninput="retNet('${_dspEsc(id)}')" value="${r.fee_charged!=null?r.fee_charged:""}"></label>
       <label>Refund given back <span class="ret-hint">money out</span>
-        <input id="retf-refund-${id}" type="text" inputmode="decimal" placeholder="0" value="${r.refund_amount!=null?r.refund_amount:""}"></label>
-      <label class="ret-chk"><input id="retf-stock-${id}" type="checkbox"${r.restocked?" checked":""}> Item went back into sellable stock</label>
+        <input id="retf-refund-${id}" type="text" inputmode="decimal" placeholder="0" oninput="retNet('${_dspEsc(id)}')" value="${r.refund_amount!=null?r.refund_amount:""}"></label>
+      <label class="ret-chk"><input id="retf-stock-${id}" type="checkbox" onchange="retNet('${_dspEsc(id)}')"${r.restocked?" checked":""}> Item went back into sellable stock</label>
     </div>
     <p class="ret-sop" id="retf-kindnote-${id}">${RET_SOP[kind]||""}</p>
     <div id="retf-outwrap-${id}" style="display:${showOut?"block":"none"}">${_retOutBlock(id,"retf",r)}</div>
+    <p class="ret-total" id="retf-net-${id}"></p>
     <div class="ret-f-note">A blank cost is saved as <b>not entered</b>, not as zero — so it shows honestly in the P&amp;L instead of flattering the margin.</div>
     <div class="ret-f-act">
       <button class="ret-save" onclick="retSave('${_dspEsc(id)}',${r.id||"null"})">${r.id?"Save changes":"Create return"}</button>
       <button class="ret-cancel" onclick="retToggle('${_dspEsc(id)}')">Cancel</button>
     </div>`;
   box.style.display="block";
+  retNet(id);
 }
 
 function retEdit(id,rid){
   const r=(_orderReturns[id]||[]).find(x=>x.id===rid);
   if(r)retToggle(id,r);
+}
+
+/* Picking a different item coming back re-suggests what THAT pair cost us. */
+function retItemChanged(id){
+  const o=(typeof orders!=="undefined"?orders:[]).find(x=>x.orderId===id)||{};
+  const sel=document.getElementById("retf-item-"+id);
+  const box=document.getElementById("retf-incost-"+id);
+  if(sel&&box&&_prodCost){
+    const pid=_retItemFrom(o,sel.value).pid;
+    if(_prodCost[pid]!=null)box.value=_prodCost[pid];
+  }
+  retNet(id);
+}
+
+/* What this return actually costs, as a ledger he can check line by line.
+   The founder caught the bug this fixes: if the pair coming back goes into
+   sellable stock it is NOT gone. One pair in, one pair out, and the two
+   buying prices cancel. Charging the replacement's buying price while the
+   returned pair sits on the shelf counts the same jeans twice. The stock
+   tick is what decides it, which is why it is right next to these figures. */
+function retNet(id){
+  const el=document.getElementById("retf-net-"+id);
+  if(!el)return;
+  const g=k=>{const e=document.getElementById("retf-"+k+"-"+id);return e?String(e.value):"";};
+  const num=v=>{const t=String(v).replace(/[,₹\s]/g,"");if(t==="")return null;
+                const n=Number(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null;};
+  const kind=g("kind"), res=g("resn");
+  const sendingOut=(kind==="exchange"||res==="replacement");
+  const restocked=(document.getElementById("retf-stock-"+id)||{}).checked===true;
+
+  const out=[], back=[], miss=[];
+  const need=(label,raw,what,bucket)=>{
+    const v=num(raw);
+    if(v===null){miss.push(what);return;}
+    if(v>0)(bucket||out).push([label,v]);
+  };
+  // Blank fee and refund are a real zero: the function already defaults them.
+  const fee=num(g("fee")), refund=num(g("refund"));
+  if(refund)out.push(["refund",refund]);
+
+  need("reverse courier",g("ship"),"what the courier cost to bring it back");
+  if(sendingOut){
+    need("courier out",g("outship"),"the courier on the replacement");
+    need("packaging",g("outpack"),"the packaging on the replacement");
+    need("replacement jeans",g("outcost"),"what the replacement cost us to buy");
+  }
+  // The credit is capped at what we actually paid out on THIS return: the
+  // replacement's jeans plus any refund. On an RTO where nothing was sent
+  // and nothing refunded, the pair coming back is not a gain — it simply
+  // undoes a sale that was never collected, and the ORDER handles that
+  // (mark it Cancelled). Without this cap an RTO reads as a profit.
+  if(restocked){
+    const inc=num(g("incost"));
+    if(inc===null)miss.push("what the pair coming back cost us to buy");
+    else{
+      const paidOutForGoods=(sendingOut?(num(g("outcost"))||0):0)+(refund||0);
+      const credit=Math.min(inc,paidOutForGoods);
+      if(credit>0)back.push(["pair back on the shelf",credit]);
+    }
+  }
+  if(kind==="exchange"&&fee)back.push(["exchange fee",fee]);
+
+  if(miss.length){
+    el.className="ret-total ret-total-bad";
+    el.innerHTML="Can't total this yet &mdash; nothing entered for "+_dspEsc(miss.join(", or "))+
+      ". Fill it in, or leave it blank and the P&amp;L will show it as not entered rather than guess.";
+    return;
+  }
+  const sum=a=>a.reduce((t,x)=>t+x[1],0);
+  const net=Math.round((sum(out)-sum(back))*100)/100;
+  const list=(a,j)=>a.map(x=>inr(x[1])+" "+_dspEsc(x[0])).join(j||" + ");
+  let line=net<0 ? ("This return leaves you <b>"+inr(-net)+" ahead</b>")
+                 : ("This return costs you <b>"+inr(net)+"</b>");
+  if(out.length)line+=" &mdash; "+list(out);
+  if(back.length)line+=", less "+list(back," and ");
+  line+=".";
+  // The headline of the whole fix, said plainly where he is looking.
+  if(restocked&&sendingOut)line+=" <i>One pair back, one pair out &mdash; the jeans do not count twice.</i>";
+  else if(restocked&&!sendingOut&&!refund)line+=" <i>The pair is back on the shelf; the sale itself is undone on the order, not here.</i>";
+  el.className="ret-total ret-total-ok";
+  el.innerHTML=line;
 }
 
 function retSave(id,rid){
@@ -2415,6 +2529,7 @@ function retSave(id,rid){
     refund_amount:g("refund"),
     restocked:(document.getElementById("retf-stock-"+id)||{}).checked===true,
     item_name:back.name,item_pid:back.pid,item_size:back.size,
+    item_cost_goods:g("incost"),   // blank stays blank -> null, never 0
   };
   if(kind==="exchange"||res==="replacement"){
     Object.assign(payload,_retOutRead(id,"retf"));
@@ -3458,6 +3573,23 @@ function plTotals(){
   ((_pnl&&_pnl.returns)||[]).forEach(r=>{if(inR(r.initiated_on))_replRow(r);});
   ((_pnl&&_pnl.losses)||[]).forEach(r=>{if(inR(r.occurred_on))_replRow(r);});
   t.repl_known = t.repl_n===0 || t.repl_gap===0;
+
+  // A returned pair that goes back into sellable stock is NOT a loss: we
+  // already paid for it and we still have it. Credit its buying price back,
+  // or an exchange looks like it burned a second pair of jeans when the
+  // first one is sitting on the shelf. (The founder found this one.)
+  t.restock=0;t.restock_n=0;t.restock_gap=0;
+  ((_pnl&&_pnl.returns)||[]).forEach(r=>{
+    if(!inR(r.initiated_on)||!r.restocked)return;
+    t.restock_n++;
+    if(r.item_cost_goods===null||r.item_cost_goods===undefined){t.restock_gap++;return;}
+    // Capped at what we actually paid out on this return. An RTO that
+    // refunded nothing and sent nothing gets no credit here: the sale it
+    // undoes leaves the P&L when the order is marked Cancelled.
+    const paidOut=(r.out_item_name?Number(r.out_cost_goods||0):0)+Number(r.refund_amount||0);
+    t.restock+=Math.min(Number(r.item_cost_goods),paidOut);
+  });
+  t.restock_known = t.restock_n===0 || t.restock_gap===0;
   t.opex=0;t.opex_n=0;t.opex_payfee=0;
   ((_pnl&&_pnl.opex)||[]).forEach(r=>{ if(!inR(r.month))return;
     // payment_fees rows are measured Razorpay cost, NOT running costs: they must
@@ -3608,12 +3740,17 @@ function plWaterfall(t,gaps){
                                 : ("blocked — "+plN(t.repl_gap)+" of "+plN(t.repl_n)+" replacements has a cost nobody entered"))
                 : "none sent",
        t.repl_n ? (t.repl_known?-t.repl:null) : 0,"cost","");
+  push("Plus stock back on the shelf",
+       t.restock_n ? (t.restock_known ? ("the buying price of "+plN(t.restock_n)+" restocked pair"+(t.restock_n===1?"":"s")+" — we still have them")
+                                      : ("blocked — "+plN(t.restock_gap)+" of "+plN(t.restock_n)+" restocked pairs has no buying price entered"))
+                   : "nothing came back into stock",
+       t.restock_n ? (t.restock_known?t.restock:null) : 0,"pos","");
   push("Plus exchange fees collected", t.ret_fees?"what customers paid to swap":"none collected",
        t.ret_fees,"pos","");
 
-  const contribBlocked = blocked || !t.ship_entered || !t.repl_known;
-  push("Contribution", contribBlocked?("blocked — needs "+[!t.cogs_cov?"cost of goods":null,!t.ship_entered?"delivery charges":null,!t.repl_known?"the missing replacement costs":null].filter(Boolean).join(", ")):"what each sale leaves after every variable cost",
-       contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.ret_fees),"sum","pl-sum");
+  const contribBlocked = blocked || !t.ship_entered || !t.repl_known || !t.restock_known;
+  push("Contribution", contribBlocked?("blocked — needs "+[!t.cogs_cov?"cost of goods":null,!t.ship_entered?"delivery charges":null,!t.repl_known?"the missing replacement costs":null,!t.restock_known?"the buying price of what came back into stock":null].filter(Boolean).join(", ")):"what each sale leaves after every variable cost",
+       contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees),"sum","pl-sum");
   push("Less running costs",
        t.opex_n ? ("rent, salary, ads etc across "+plN(t.opex_n)+" entries")
                 : (t.opex_nil ? ("confirmed nil"+(t.opex_nil_on?" on "+plDay(t.opex_nil_on):"")+" - no rent, salary or ad spend")
@@ -3623,7 +3760,7 @@ function plWaterfall(t,gaps){
 
   const ebBlocked = contribBlocked || !t.opex_known;
   push("EBITDA", ebBlocked?"cannot be computed yet — see below":"earnings before interest, tax, depreciation and amortisation",
-       ebBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.ret_fees-t.opex),"final","pl-final");
+       ebBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees-t.opex),"final","pl-final");
 
   document.getElementById("pl-wf").innerHTML=rows.map(r=>{
     const na = r.amt===null;
