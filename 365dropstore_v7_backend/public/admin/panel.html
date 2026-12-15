@@ -405,6 +405,52 @@
     </details>
   </div>
   <div id="tab-orders" class="apsec" style="display:none">
+
+    <!-- THE SOP. Not a document on a shelf: it sits above the orders it
+         governs, and each rule is repeated inside the form that applies it. -->
+    <div class="sop" id="sop-box">
+      <button class="sop-h" onclick="document.getElementById('sop-box').classList.toggle('on')">
+        <span>📋 WHEN SOMETHING COMES BACK — the five cases</span>
+        <small>what to pick, what it costs, what the P&amp;L does with it</small>
+      </button>
+      <div class="sop-b">
+        <div class="sop-c">
+          <h5>1 · Return</h5>
+          <p>Item comes back, money goes back. <b>Nothing goes out.</b></p>
+          <p>Pick the item that is coming back from this order's own list, then enter the reverse courier and the refund.</p>
+          <p class="sop-money">Costs us: reverse courier + the refund. Tick restocked only if it is genuinely sellable again.</p>
+        </div>
+        <div class="sop-c">
+          <h5>2 · Exchange</h5>
+          <p>Item comes back <b>and a different one goes out.</b></p>
+          <p>Pick both halves: the item coming back, and the replacement from the live catalogue with its size.</p>
+          <p class="sop-money">Costs us: both courier legs, packaging on the new parcel, and a second buying price. Money in: the exchange fee.</p>
+        </div>
+        <div class="sop-c">
+          <h5>3 · RTO</h5>
+          <p>Never reached the customer and came back to us. Nothing goes out, the customer pays nothing.</p>
+          <p>Start it from the status dropdown on the order, or the RTO button on the card.</p>
+          <p class="sop-money">Costs us: both legs. The forward leg is already on the order; enter the return leg here. <b>If it was COD nothing was ever collected</b> — mark the order Cancelled too, or revenue stays overstated.</p>
+        </div>
+        <div class="sop-c">
+          <h5>4 · Refused at the door</h5>
+          <p>Seen and refused. Same money as an RTO.</p>
+          <p class="sop-money">If the seal was broken, record it as a <b>fraud</b> instead — that is what gives the courier claim a record.</p>
+        </div>
+        <div class="sop-c sop-bad">
+          <h5>5 · Fraud or loss</h5>
+          <p><b>Nothing comes back.</b> The parcel was tampered with, swapped, or never arrived.</p>
+          <p>Name the item that was lost. The loss is three things you already paid for: <b>the jeans + the courier leg + the packaging.</b> The form adds them up in front of you and refuses to total them if one is missing.</p>
+          <p class="sop-money">Then one remedy — send a replacement, refund the money, or bear it. A replacement is a second buying price and a second parcel, charged separately so you can see what the goodwill cost.</p>
+        </div>
+        <div class="sop-c">
+          <h5>The rule under all five</h5>
+          <p>A blank cost box is saved as <b>not entered</b>, never as zero.</p>
+          <p>That is why a missing figure blocks the profit line instead of quietly improving it. An empty box is honest; a zero you did not mean is not.</p>
+        </div>
+      </div>
+    </div>
+
     <div style="border:1px solid rgba(37,211,102,.4);background:rgba(37,211,102,.06);border-radius:12px;padding:16px;margin-bottom:18px">
       <h3 style="margin-bottom:4px">LOG AN OFFLINE SALE</h3>
       <p style="color:var(--off);font-size:12px;margin-bottom:14px">WhatsApp and walk-in sales never hit the database on their own — sold counts and the dispatch map under-report until you log them here.</p>

@@ -1138,6 +1138,7 @@ footer{background:#141312;border-top:none;padding:56px 0 28px}
 .ck-wall-optin{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#FFFFFF;cursor:pointer;transition:border-color .15s}
 .ck-wall-optin:hover{border-color:rgba(0,0,0,.24)}
 .ck-wall-optin input{margin-top:2px;width:15px;height:15px;accent-color:#C0392B;flex-shrink:0;cursor:pointer}
+.ck-wall-note{margin:0;padding:11px 13px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#FFFFFF;font-size:11.5px;line-height:1.55;color:var(--off)}
 .ck-wall-optin b{display:block;font-size:12.5px;font-weight:600;color:#141312}
 .ck-wall-optin em{display:block;font-style:normal;font-size:11.5px;color:var(--off);line-height:1.5;margin-top:3px}
 .cdrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -2601,13 +2602,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
     <label class="ckfield">Email <span style="color:var(--off);font-size:11px">(for order confirmation)</span><input type="email" id="ck-email" placeholder="you@example.com"/></label>
     <label class="ckfield">Delivery Address<textarea id="ck-addr" placeholder="House/flat, street, locality, city, state" rows="3"></textarea></label>
     <label class="ckfield">Pincode<input type="text" id="ck-pin" placeholder="6-digit pincode" maxlength="6"/></label>
-    <label class="ck-wall-optin" for="ck-wall">
-      <input type="checkbox" id="ck-wall" checked>
-      <span>
-        <b>Put my name on the Star Wall</b>
-        <em>We show your first name only — never your number, email or address. Untick if you'd rather stay off it.</em>
-      </span>
-    </label>
+    <p class="ck-wall-note">Your first name goes on the Star Wall with your order. We never show your number, email or address.</p>
     <p class="ckform-err" id="ck-err" style="display:none;color:#C0392B;font-size:12.5px"></p>
     <button class="wabtn" onclick="submitCheckoutDetails()">Continue to Review →</button>
   </div>
@@ -5155,6 +5150,9 @@ function _submitCheckoutDetailsInner(){
   // build the order object and show review screen before payment
   const orderId="DS-"+uid().toUpperCase();
   const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  // The Star Wall tick was taken off the checkout on 15 Dec 2026 — the page
+  // now states the promise instead of asking. With no element, this reads
+  // true, which is the same answer the pre-ticked box gave.
   const _wallEl=document.getElementById("ck-wall");
   // Sent through to razorpay-order so it can be written to orders.wall_optin.
   // The column already defaults to true, so an un-patched backend simply
