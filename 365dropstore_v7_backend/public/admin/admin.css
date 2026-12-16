@@ -924,3 +924,28 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
   #ap .apsub{overflow-x:auto}
   #ap .apbody{padding-bottom:68px}
 }
+
+/* ===== TODAY =====
+   Built from the per-theme vars, which are opaque in every theme. The severity
+   marker is a left border, not a tinted fill, so nothing composites badly on
+   the dark themes. */
+#ap .td-wait,#ap .td-clear{background:var(--bg3);border:1px solid var(--line);
+  border-radius:10px;padding:16px 18px;color:var(--white);font-size:14px}
+#ap .td-clear b{color:var(--white)}
+#ap .td-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#ap .td-row{display:flex;align-items:center;gap:12px;background:var(--bg3);
+  border:1px solid var(--line);border-left:3px solid var(--mid);
+  border-radius:10px;padding:13px 15px}
+#ap .td-row.td-warn{border-left-color:#C0392B}
+#ap[data-theme="mono"] .td-row.td-warn{border-left-color:#fff}
+#ap[data-theme="ocean"] .td-row.td-warn{border-left-color:#3ca0dc}
+#ap .td-txt{flex:1;color:var(--white);font-size:14px;line-height:1.45}
+#ap .td-go{background:var(--bg);color:var(--white);border:1px solid var(--line);
+  border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;
+  letter-spacing:.05em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+#ap .td-go:hover{border-color:#C0392B}
+#ap .td-miss{margin:10px 0 0;color:var(--off);font-size:13px;line-height:1.5}
+@media (max-width:767px){
+  #ap .td-row{flex-wrap:wrap}
+  #ap .td-go{width:100%}
+}

@@ -525,6 +525,120 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
+/* ===== TODAY =====
+   A list of things to act on, not a grid of numbers. Each watcher returns null
+   when it has nothing to report, so a quiet day shows a short list - that is
+   the signal. Every figure here is read from a source the P&L also reads;
+   nothing is recomputed, so Today and the P&L cannot disagree. */
+var _tdLoaded=false,_tdMissing=[];
+function _tdOlder(when,days){if(!when)return false;var t=new Date(when).getTime();
+  return isFinite(t)&&(Date.now()-t)>days*864e5;}
+function _tdPlural(n,one,many){return n===1?one:many;}
+
+var WATCHERS=[
+  // Shipped and then forgotten. status stays "confirmed" while tracking exists.
+  {id:"stuck_shipped",severity:"warn",test:function(c){
+    var os=(c.orders||[]).filter(function(o){
+      return o&&o.status==="confirmed"&&o.tracking_id&&_tdOlder(o.tracking_added_at,7);});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"orders",
+      text:os.length+_tdPlural(os.length," order was"," orders were")+" shipped over a week ago and never closed out"};}},
+
+  // The total on the order does not match the things in it. Read straight off
+  // the pnl_orders view, which already decides this - no second arithmetic.
+  {id:"total_mismatch",severity:"warn",test:function(c){
+    var os=(((c.pnl||{}).orders)||[]).filter(function(o){return o&&o.total_mismatch===true;});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"pnl",
+      text:os.length+_tdPlural(os.length," order's total does"," orders' totals do")+" not match what is in them"};}},
+
+  {id:"price_looks_wrong",severity:"warn",test:function(c){
+    var os=(((c.pnl||{}).orders)||[]).filter(function(o){return o&&o.price_looks_wrong===true;});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"pnl",
+      text:"The price looks wrong on "+os.length+_tdPlural(os.length," order"," orders")};}},
+
+  {id:"returns_open",severity:"warn",test:function(c){
+    var rs=(((c.pnl||{}).returns)||[]).filter(function(r){
+      return r&&!r.resolved_on&&_tdOlder(r.initiated_on,7);});
+    if(!rs.length)return null;
+    return {n:rs.length,goTo:"orders",
+      text:rs.length+_tdPlural(rs.length," return has"," returns have")+" been open more than a week"};}},
+
+  // One size left and the product is still live.
+  {id:"last_size",severity:"warn",test:function(c){
+    var hits=(c.products||[]).filter(function(p){
+      if(!p||!p.stock||typeof p.stock!=="object")return false;
+      if((p.badges||[]).indexOf("sold")>-1)return false;
+      var zs=(p.sizes&&p.sizes.length?p.sizes:Object.keys(p.stock)).filter(function(z){return z in p.stock;});
+      return zs.filter(function(z){return (+p.stock[z]||0)>0;}).length===1;});
+    if(!hits.length)return null;
+    return {n:hits.length,goTo:"lowstock",
+      text:hits.length===1?(String(hits[0].name)+" is down to one size")
+                          :(hits.length+" products are down to one size")};}},
+
+  // Money that never arrived. Counted and totalled, never called revenue:
+  // an unpaid checkout is interest, not income.
+  {id:"unpaid_checkouts",severity:"note",test:function(c){
+    var ab=c.abandoned||[];if(!ab.length)return null;
+    var sum=ab.reduce(function(t,o){return t+(Number(o&&o.total)||0);},0);
+    return {n:ab.length,goTo:"orders",
+      text:ab.length+" checkouts never got paid, "+inr(sum)+" between them"};}},
+
+  // Blank is not zero. A cost of 0 is a price somebody entered; absent is a gap.
+  {id:"no_buy_price",severity:"note",test:function(c){
+    var costs=c.costs||{};
+    var gaps=(c.products||[]).filter(function(p){
+      if(!p)return false;var v=costs[p.id];return v===null||v===undefined||v==="";});
+    if(!gaps.length)return null;
+    return {n:gaps.length,goTo:"pnl",
+      text:"Buying price missing on "+gaps.length+_tdPlural(gaps.length," product"," products")+
+           " - the profit line stays blocked until they are in"};}}
+];
+
+function todayCtx(){
+  return {ready:_tdLoaded,missing:_tdMissing,
+    orders:(typeof orders!=="undefined"&&orders)||[],
+    pnl:(typeof _pnl!=="undefined"&&_pnl)||{orders:[],returns:[]},
+    products:(typeof products!=="undefined"&&products)||[],
+    abandoned:(typeof abandonedOrders!=="undefined"&&abandonedOrders)||[],
+    costs:(typeof _prodCost!=="undefined"&&_prodCost)||{}};
+}
+
+function todayHtml(c){
+  c=c||{};
+  if(!c.ready)return '<div class="td-wait">Checking your shop…</div>';
+  var rows=[];
+  WATCHERS.forEach(function(w){var r=null;try{r=w.test(c);}catch(e){r=null;}if(r)rows.push({w:w,r:r});});
+  // A load that failed is named. Without this an unreachable backend would
+  // read as an all-clear, which is worse than showing nothing.
+  var miss=(c.missing||[]).length
+    ? '<p class="td-miss">Could not check '+_dspEsc((c.missing||[]).join(" or "))+
+      ', so anything that depends on it is not in this list.</p>' : '';
+  if(!rows.length)return '<div class="td-clear"><b>All clear</b> — nothing needs you right now.</div>'+miss;
+  return '<ul class="td-list">'+rows.map(function(x){
+      return '<li class="td-row td-'+x.w.severity+'"><span class="td-txt">'+_dspEsc(x.r.text)+'</span>'+
+        (x.r.goTo?'<button type="button" class="td-go" onclick="apTab(\''+_dspEsc(x.r.goTo)+'\')">Open</button>':'')+
+        '</li>';}).join('')+'</ul>'+miss;
+}
+
+function renderToday(){
+  var el=document.getElementById("today-body");if(!el)return;
+  el.innerHTML=todayHtml(todayCtx());
+}
+
+async function loadToday(){
+  _tdMissing=[];
+  try{if(typeof loadOrdersFromSupabase==="function")await loadOrdersFromSupabase();}
+  catch(e){_tdMissing.push("your orders");}
+  try{if(typeof loadAbandonedCount==="function")await loadAbandonedCount();}
+  catch(e){_tdMissing.push("the unpaid checkouts");}
+  if(typeof _pnl!=="undefined"&&!_pnl&&typeof plFn==="function"){
+    try{_pnl=await plFn("pnl");}catch(e){_tdMissing.push("the P&L");}
+  }
+  _tdLoaded=true;
+  renderToday();
+}
 /* ===== DOORS =====
    A grouping layer over the existing sections. apTab(id) stays the one function
    that shows a section, so every deep link already in the panel keeps working;
@@ -553,7 +667,7 @@ function _paintDoors(sec){
 }
 function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
-  if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();}
+  if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();if(t==="today"){renderToday();loadToday();}}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
 function ldProds(){
   document.getElementById("pcnt").textContent=`(${products.length})`;
