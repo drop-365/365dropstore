@@ -949,3 +949,21 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
   #ap .td-row{flex-wrap:wrap}
   #ap .td-go{width:100%}
 }
+
+/* ===== MONEY CHARTS =====
+   Series colours are the only colour here; every piece of text wears a theme
+   text token, per the dataviz rule that text never carries series identity. */
+#ap .ch-wrap{display:flex;flex-direction:column;gap:16px;margin:0 0 20px}
+#ap .ch-box{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+#ap .ch-box h4{margin:0 0 12px;color:var(--white);font-size:13px;font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase}
+#ap .ch-svg{width:100%;height:auto;display:block;overflow:visible}
+#ap .ch-base{stroke:var(--line);stroke-width:1}
+#ap .ch-ax{fill:var(--off);font-size:11px}
+#ap .ch-ax-l{text-anchor:start}
+#ap .ch-val{fill:var(--white);font-size:11px;font-weight:600}
+#ap .ch-empty{fill:var(--off);font-size:13px}
+#ap .ch-note{margin:12px 0 0;color:var(--off);font-size:12.5px;line-height:1.5}
+#ap .chart-legend{display:flex;gap:16px;margin:0 0 10px;color:var(--off);font-size:12px}
+#ap .chart-legend span{display:inline-flex;align-items:center;gap:6px}
+#ap .chart-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}

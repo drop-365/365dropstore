@@ -525,6 +525,135 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
+/* ===== MONEY CHARTS =====
+   Hand-rolled SVG, no library. Palette validated with the dataviz validator:
+   #C0392B / #2E86C1 pass lightness, chroma, CVD separation, normal-vision
+   separation and contrast-vs-surface in BOTH light and dark modes. Text wears
+   the theme's text tokens, never a series colour. One scale per chart - there
+   is never a second axis. */
+var CHART_A="#C0392B",CHART_B="#2E86C1";
+function _chNum(v){var n=Number(v);return isFinite(n)?n:0;}
+function _chMonth(d){return String(d||"").slice(0,7);}
+
+// GMV by week, this period against the one before it.
+function weekSeries(os,weeks){
+  weeks=weeks||8;
+  var now=new Date(),rows=[];
+  for(var i=weeks-1;i>=0;i--){
+    var end=new Date(now.getTime()-i*7*864e5),start=new Date(end.getTime()-7*864e5);
+    var pStart=new Date(start.getTime()-weeks*7*864e5),pEnd=new Date(end.getTime()-weeks*7*864e5);
+    var inRange=function(a,b){return function(o){var t=new Date(o.order_date).getTime();
+      return isFinite(t)&&t>a.getTime()&&t<=b.getTime();};};
+    rows.push({key:start.toISOString().slice(0,10),
+      label:start.toLocaleDateString("en-IN",{day:"numeric",month:"short"}),
+      now:(os||[]).filter(inRange(start,end)).reduce(function(t,o){return t+_chNum(o.gmv);},0),
+      prev:(os||[]).filter(inRange(pStart,pEnd)).reduce(function(t,o){return t+_chNum(o.gmv);},0)});
+  }
+  return {rows:rows,series:[{k:"now",label:"This period",color:CHART_A},
+                            {k:"prev",label:"The period before",color:CHART_B}]};
+}
+
+// GMV against cost of goods, by month. An order whose cost of goods is
+// incomplete is LEFT OUT entirely and counted - treating its cost as zero
+// would invent a margin nobody entered.
+function gmvCostSeries(os){
+  var by={},excluded=0;
+  (os||[]).forEach(function(o){
+    if(!o)return;
+    if(o.cogs_complete!==true){excluded++;return;}
+    var k=_chMonth(o.order_date);if(!k)return;
+    if(!by[k])by[k]={key:k,label:k,gmv:0,cogs:0};
+    by[k].gmv+=_chNum(o.gmv);by[k].cogs+=_chNum(o.cogs_known);
+  });
+  var rows=Object.keys(by).sort().map(function(k){
+    var r=by[k];var d=new Date(k+"-01");
+    r.label=d.toLocaleDateString("en-IN",{month:"short",year:"2-digit"});return r;});
+  return {rows:rows,excluded:excluded,
+    series:[{k:"gmv",label:"What came in",color:CHART_A},
+            {k:"cogs",label:"What the jeans cost",color:CHART_B}]};
+}
+
+function funnelStages(os){
+  var want=[["awaiting_payment","Never paid"],["confirmed","Confirmed"],
+            ["fulfilled","Fulfilled"],["cancelled","Cancelled"]];
+  return want.map(function(w){
+    return {key:w[0],label:w[1],
+      n:(os||[]).filter(function(o){return o&&o.status===w[0];}).length};});
+}
+
+function _chFmt(v){return (typeof inr==="function")?inr(Math.round(v)):String(Math.round(v));}
+
+// Grouped bars on ONE scale. Thin marks, 2px gaps, rounded data-ends, a
+// recessive baseline, a hover title per mark and direct labels only on the
+// tallest bar of each series.
+function svgBars(d){
+  d=d||{};var rows=d.rows||[],series=d.series||[];
+  var W=760,H=230,padL=8,padB=30,padT=22;
+  if(!rows.length||!series.length)
+    return '<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg"><text x="'+(W/2)+'" y="'+(H/2)+
+      '" text-anchor="middle" class="ch-empty">Nothing to show for this period yet</text></svg>';
+  var max=0;
+  rows.forEach(function(r){series.forEach(function(s){max=Math.max(max,_chNum(r[s.k]));});});
+  if(max<=0)max=1;
+  var plot=H-padB-padT,gw=(W-padL*2)/rows.length,bw=Math.max(3,(gw-10)/series.length-2);
+  // Label the peak of each series once. Several bars can tie on the maximum,
+  // and printing the figure on each of them is a number on every bar by
+  // another name - the first one carries it.
+  var peak={},peakAt={};
+  series.forEach(function(s){
+    var vals=rows.map(function(r){return _chNum(r[s.k]);});
+    peak[s.k]=Math.max.apply(null,vals);
+    peakAt[s.k]=vals.indexOf(peak[s.k]);
+  });
+  var bars=rows.map(function(r,ri){
+    var gx=padL+ri*gw+5;
+    return series.map(function(s,si){
+      var v=_chNum(r[s.k]),h=Math.max(v>0?2:0,plot*(v/max)),x=gx+si*(bw+2),y=padT+plot-h;
+      var lab=(v>0&&ri===peakAt[s.k])?'<text x="'+(x+bw/2)+'" y="'+(y-5)+'" text-anchor="middle" class="ch-val">'+
+              _dspEsc(_chFmt(v))+'</text>':"";
+      return '<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="4" fill="'+s.color+
+        '"><title>'+_dspEsc(r.label+" · "+s.label+": "+_chFmt(v))+'</title></rect>'+lab;
+    }).join("");
+  }).join("");
+  var axis=rows.map(function(r,ri){
+    return '<text x="'+(padL+ri*gw+gw/2)+'" y="'+(H-10)+'" text-anchor="middle" class="ch-ax">'+
+      _dspEsc(r.label)+'</text>';}).join("");
+  var legend=series.length>1 ? '<div class="chart-legend">'+series.map(function(s){
+      return '<span><i style="background:'+s.color+'"></i>'+_dspEsc(s.label)+'</span>';}).join("")+'</div>' : "";
+  return legend+'<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg" data-scale="0-'+Math.round(max)+'">'+
+    '<line x1="'+padL+'" y1="'+(padT+plot)+'" x2="'+(W-padL)+'" y2="'+(padT+plot)+'" class="ch-base"/>'+
+    bars+axis+'</svg>';
+}
+
+function svgFunnel(stages){
+  stages=stages||[];
+  var W=760,rowH=34,H=Math.max(60,stages.length*rowH+16);
+  if(!stages.length)
+    return '<svg viewBox="0 0 '+W+' 60" role="img" class="ch-svg"><text x="'+(W/2)+
+      '" y="34" text-anchor="middle" class="ch-empty">No orders yet</text></svg>';
+  var max=Math.max.apply(null,stages.map(function(s){return s.n;}))||1;
+  var bars=stages.map(function(s,i){
+    var w=Math.max(s.n>0?3:0,(W-190)*(s.n/max)),y=10+i*rowH;
+    return '<text x="0" y="'+(y+16)+'" class="ch-ax ch-ax-l">'+_dspEsc(s.label)+'</text>'+
+      '<rect x="150" y="'+y+'" width="'+w+'" height="20" rx="4" fill="'+CHART_A+
+      '"><title>'+_dspEsc(s.label+": "+s.n)+'</title></rect>'+
+      '<text x="'+(150+w+8)+'" y="'+(y+15)+'" class="ch-val">'+s.n+'</text>';}).join("");
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg" data-scale="0-'+max+'">'+bars+'</svg>';
+}
+
+function renderMoneyCharts(){
+  var el=document.getElementById("money-charts");if(!el)return;
+  var po=((typeof _pnl!=="undefined"&&_pnl)||{}).orders||[];
+  var all=(typeof orders!=="undefined"&&orders)||[];
+  var gc=gmvCostSeries(po);
+  var gap=gc.excluded?('<p class="ch-note">'+gc.excluded+' order'+(gc.excluded===1?" is":"s are")+
+    ' left out of this chart because the buying price behind '+(gc.excluded===1?"it is":"them is")+
+    ' not complete. Leaving '+(gc.excluded===1?"it":"them")+' in would show a margin nobody entered.</p>'):"";
+  el.innerHTML=
+    '<div class="ch-box"><h4>What came in, week by week</h4>'+svgBars(weekSeries(po,8))+'</div>'+
+    '<div class="ch-box"><h4>What came in against what the jeans cost</h4>'+svgBars(gc)+gap+'</div>'+
+    '<div class="ch-box"><h4>Where your orders are sitting</h4>'+svgFunnel(funnelStages(all))+'</div>';
+}
 /* ===== TODAY =====
    A list of things to act on, not a grid of numbers. Each watcher returns null
    when it has nothing to report, so a quiet day shows a short list - that is
@@ -665,7 +794,7 @@ function _paintDoors(sec){
   for(var j=0;j<ns.length;j++)ns[j].style.display=(ns[j].getAttribute("data-door")===door)?"":"none";
   if(door)applyTabOrder();
 }
-function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
+function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl().then(function(){try{renderMoneyCharts();}catch(e){}});}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
   if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();if(t==="today"){renderToday();loadToday();}}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
