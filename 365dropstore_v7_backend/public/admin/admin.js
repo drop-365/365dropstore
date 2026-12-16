@@ -852,7 +852,7 @@ var WATCHERS=[
     if(!gaps.length)return null;
     return {n:gaps.length,goTo:"pnl",
       text:"Buying price missing on "+gaps.length+_tdPlural(gaps.length," product"," products")+
-           " - the profit line stays blocked until they are in"};}}
+           " - the profit line stays blocked until "+_tdPlural(gaps.length,"it is","they are")+" in"};}}
 ];
 
 function todayCtx(){
