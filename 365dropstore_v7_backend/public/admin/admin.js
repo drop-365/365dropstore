@@ -525,9 +525,408 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
-function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
+/* The one contribution formula. The P&L tab and Ask both read it, so the two
+   can never quote different profit for the same period. Blocked means a cost
+   nobody entered sits underneath it - we say so rather than show a number. */
+function plContribution(t,gaps){
+  gaps=gaps||plGaps(t);
+  var needsCogs=gaps.some(function(g){return g.k==="cogs";});
+  var blocked=needsCogs||!t.ship_entered||!t.repl_known||!t.restock_known;
+  return {blocked:blocked,
+    why:blocked?("needs "+[needsCogs?"cost of goods":null,
+        !t.ship_entered?"delivery charges":null,
+        !t.repl_known?"the missing replacement costs":null,
+        !t.restock_known?"the buying price of what came back into stock":null
+      ].filter(Boolean).join(", ")):null,
+    value:blocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total
+      -t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees)};
+}
+
+/* ===== ASK =====
+   No model, no API, no cost. A question is matched against a short list of
+   measures and periods; anything it does not recognise gets no answer at all.
+   Guessing at a question about money is worse than saying "I cannot answer
+   that", so there is no fallback. */
+var ASK_MEASURES=[
+  {k:"units",  re:/\b(units?|pairs?|pieces?|kitne|how many|bike|bika|beche)\b/i},
+  {k:"returns",re:/\b(returns?|returned|wapas|wapsi|exchanges?)\b/i},
+  {k:"fees",   re:/\b(fees?|charges?|razorpay|payment fee|commission)\b/i},
+  {k:"profit", re:/\b(profit|margin|munafa|faida|kamaya|kamai|earned?|bacha)\b/i},
+  {k:"gmv",    re:/\b(gmv|revenue|sales?|sold|bikri|turnover|aaya|total)\b/i}
+];
+var ASK_PERIODS=[
+  {k:"last_month",label:"last month",  re:/\b(last month|pichh?le mah(ine|ina)|previous month)\b/i},
+  {k:"this_month",label:"this month",  re:/\b(this month|is mah(ine|ina)|current month|is month)\b/i},
+  {k:"last_week",label:"the last 7 days",re:/\b(last week|this week|pichh?le haft(e|a)|7 days?)\b/i},
+  {k:"last_30",  label:"the last 30 days",re:/\b(30 days?|last month'?s|monthly)\b/i},
+  {k:"all",      label:"all time",     re:/\b(all time|ab tak|total|overall|till now|so far)\b/i}
+];
+
+function askParse(q){
+  q=String(q||"");
+  if(!q.trim())return null;
+  var m=null,i;
+  for(i=0;i<ASK_MEASURES.length;i++){if(ASK_MEASURES[i].re.test(q)){m=ASK_MEASURES[i].k;break;}}
+  if(!m)return null;                      // not recognised: no answer, no guess
+  var p=ASK_PERIODS[1];                   // nothing said: this month, and the answer says so
+  for(i=0;i<ASK_PERIODS.length;i++){if(ASK_PERIODS[i].re.test(q)){p=ASK_PERIODS[i];break;}}
+  return {measure:m,period:p.k,periodLabel:p.label};
+}
+
+function _askRange(k){
+  var now=new Date(),y=now.getFullYear(),mo=now.getMonth();
+  if(k==="this_month")return {from:new Date(y,mo,1),to:null};
+  if(k==="last_month")return {from:new Date(y,mo-1,1),to:new Date(y,mo,1)};
+  if(k==="last_week") return {from:new Date(now.getTime()-7*864e5),to:null};
+  if(k==="last_30")   return {from:new Date(now.getTime()-30*864e5),to:null};
+  return {from:null,to:null};
+}
+function _askRows(rows,k){
+  var r=_askRange(k);
+  return (rows||[]).filter(function(x){
+    if(!x||!x.order_date)return false;
+    var d=new Date(x.order_date).getTime();
+    if(!isFinite(d))return false;
+    if(r.from&&d<r.from.getTime())return false;
+    if(r.to&&d>=r.to.getTime())return false;
+    return true;});
+}
+
+// "this month" needs no preposition, "the last 7 days" does.
+function _askIn(l){return (String(l).indexOf("the ")===0?"in ":"")+l;}
+function askAnswer(q,ctx){
+  var p=askParse(q);if(!p)return null;
+  var rows=_askRows((ctx&&ctx.rows)||[],p.period);
+  if(!rows.length)
+    return {text:"No orders "+_askIn(p.periodLabel)+", so there is nothing to work out.",
+            working:[],gap:null,goTo:"pnl"};
+  var t=plTotals(rows),gaps=plGaps(t);
+  var gap=gaps.length?gaps.map(function(g){return g.s;}).join(" "):null;
+  var work=["From "+t.orders+" order"+(t.orders===1?"":"s")+" "+_askIn(p.periodLabel)+".",
+            "What came in: "+inr(Math.round(t.gmv))+"."];
+  if(t.refunds)work.push("Refunded back: "+inr(Math.round(t.refunds))+".");
+
+  if(p.measure==="gmv")
+    return {text:"What came in "+_askIn(p.periodLabel)+" is "+inr(Math.round(t.gmv))+".",
+            working:work,gap:gap,goTo:"pnl"};
+  if(p.measure==="units")
+    return {text:t.units+" pair"+(t.units===1?"":"s")+" went out "+_askIn(p.periodLabel)+".",
+            working:work,gap:gap,goTo:"pnl"};
+  if(p.measure==="returns")
+    return {text:t.returns_n+" return"+(t.returns_n===1?"":"s")+" "+_askIn(p.periodLabel)+
+              (t.returns_units?(", "+t.returns_units+" pair"+(t.returns_units===1?"":"s")):"")+".",
+            working:work.concat(["Refunds paid out: "+inr(Math.round(t.refunds))+"."]),
+            gap:gap,goTo:"orders"};
+  if(p.measure==="fees"){
+    work.push("Razorpay fees are measured, not estimated.");
+    return {text:"Payment fees "+_askIn(p.periodLabel)+" came to "+inr(Math.round(t.payfee_total))+".",
+            working:work,gap:gap,goTo:"pnl"};
+  }
+  // profit
+  var c=plContribution(t,gaps);
+  if(c.blocked)
+    return {text:"Profit for "+p.periodLabel+" cannot be worked out yet - it "+c.why+".",
+            working:work,gap:gap,goTo:"pnl"};
+  work.push("Less cost of goods "+inr(Math.round(t.cogs))+", delivery "+inr(Math.round(t.shipping))+
+            ", packaging "+inr(Math.round(t.packaging))+", payment fees "+inr(Math.round(t.payfee_total))+".");
+  return {text:"Profit for "+p.periodLabel+" is "+inr(Math.round(c.value))+
+            " - that is after every variable cost, before rent, salary and ads.",
+          working:work,gap:gap,goTo:"pnl"};
+}
+
+function askRun(){
+  var box=document.getElementById("ask-q"),out=document.getElementById("ask-out");
+  if(!box||!out)return;
+  var q=box.value||"";
+  var pnlRows=((typeof _pnl!=="undefined"&&_pnl)||{}).orders||[];
+  var a=null;try{a=askAnswer(q,{rows:pnlRows});}catch(e){a=null;}
+  if(!a){
+    out.innerHTML='<div class="ask-no"><b>I cannot answer that one.</b>'+
+      '<p>I only answer from what is in your own backend, and I never guess. Try: '+
+      '"how much profit this month", "gmv last month", "kitne pair bike is mahine", '+
+      '"returns last week", "payment fees this month".</p></div>';
+    return;
+  }
+  out.innerHTML='<div class="ask-a"><p class="ask-text">'+_dspEsc(a.text)+'</p>'+
+    (a.working.length?'<ul class="ask-work">'+a.working.map(function(w){
+        return '<li>'+_dspEsc(w)+'</li>';}).join("")+'</ul>':"")+
+    (a.gap?'<p class="ask-gap">'+_dspEsc(a.gap)+'</p>':"")+
+    (a.goTo?'<button type="button" class="td-go" onclick="apTab(\''+_dspEsc(a.goTo)+'\')">Open the working</button>':"")+
+    '</div>';
+}
+
+/* ===== MONEY CHARTS =====
+   Hand-rolled SVG, no library. Palette validated with the dataviz validator:
+   #C0392B / #2E86C1 pass lightness, chroma, CVD separation, normal-vision
+   separation and contrast-vs-surface in BOTH light and dark modes. Text wears
+   the theme's text tokens, never a series colour. One scale per chart - there
+   is never a second axis. */
+var CHART_A="#C0392B",CHART_B="#2E86C1";
+function _chNum(v){var n=Number(v);return isFinite(n)?n:0;}
+function _chMonth(d){return String(d||"").slice(0,7);}
+
+// GMV by week, this period against the one before it.
+function weekSeries(os,weeks){
+  weeks=weeks||8;
+  var now=new Date(),rows=[];
+  for(var i=weeks-1;i>=0;i--){
+    var end=new Date(now.getTime()-i*7*864e5),start=new Date(end.getTime()-7*864e5);
+    var pStart=new Date(start.getTime()-weeks*7*864e5),pEnd=new Date(end.getTime()-weeks*7*864e5);
+    var inRange=function(a,b){return function(o){var t=new Date(o.order_date).getTime();
+      return isFinite(t)&&t>a.getTime()&&t<=b.getTime();};};
+    rows.push({key:start.toISOString().slice(0,10),
+      label:start.toLocaleDateString("en-IN",{day:"numeric",month:"short"}),
+      now:(os||[]).filter(inRange(start,end)).reduce(function(t,o){return t+_chNum(o.gmv);},0),
+      prev:(os||[]).filter(inRange(pStart,pEnd)).reduce(function(t,o){return t+_chNum(o.gmv);},0)});
+  }
+  return {rows:rows,series:[{k:"now",label:"This period",color:CHART_A},
+                            {k:"prev",label:"The period before",color:CHART_B}]};
+}
+
+// GMV against cost of goods, by month. An order whose cost of goods is
+// incomplete is LEFT OUT entirely and counted - treating its cost as zero
+// would invent a margin nobody entered.
+function gmvCostSeries(os){
+  var by={},excluded=0;
+  (os||[]).forEach(function(o){
+    if(!o)return;
+    if(o.cogs_complete!==true){excluded++;return;}
+    var k=_chMonth(o.order_date);if(!k)return;
+    if(!by[k])by[k]={key:k,label:k,gmv:0,cogs:0};
+    by[k].gmv+=_chNum(o.gmv);by[k].cogs+=_chNum(o.cogs_known);
+  });
+  var rows=Object.keys(by).sort().map(function(k){
+    var r=by[k];var d=new Date(k+"-01");
+    r.label=d.toLocaleDateString("en-IN",{month:"short",year:"2-digit"});return r;});
+  return {rows:rows,excluded:excluded,
+    series:[{k:"gmv",label:"What came in",color:CHART_A},
+            {k:"cogs",label:"What the jeans cost",color:CHART_B}]};
+}
+
+function funnelStages(os){
+  var want=[["awaiting_payment","Never paid"],["confirmed","Confirmed"],
+            ["fulfilled","Fulfilled"],["cancelled","Cancelled"]];
+  return want.map(function(w){
+    return {key:w[0],label:w[1],
+      n:(os||[]).filter(function(o){return o&&o.status===w[0];}).length};});
+}
+
+function _chFmt(v){return (typeof inr==="function")?inr(Math.round(v)):String(Math.round(v));}
+
+// Grouped bars on ONE scale. Thin marks, 2px gaps, rounded data-ends, a
+// recessive baseline, a hover title per mark and direct labels only on the
+// tallest bar of each series.
+function svgBars(d){
+  d=d||{};var rows=d.rows||[],series=d.series||[];
+  var W=760,H=230,padL=8,padB=30,padT=22;
+  if(!rows.length||!series.length)
+    return '<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg"><text x="'+(W/2)+'" y="'+(H/2)+
+      '" text-anchor="middle" class="ch-empty">Nothing to show for this period yet</text></svg>';
+  var max=0;
+  rows.forEach(function(r){series.forEach(function(s){max=Math.max(max,_chNum(r[s.k]));});});
+  if(max<=0)max=1;
+  var plot=H-padB-padT,gw=(W-padL*2)/rows.length,bw=Math.max(3,(gw-10)/series.length-2);
+  // Label the peak of each series once. Several bars can tie on the maximum,
+  // and printing the figure on each of them is a number on every bar by
+  // another name - the first one carries it.
+  var peak={},peakAt={};
+  series.forEach(function(s){
+    var vals=rows.map(function(r){return _chNum(r[s.k]);});
+    peak[s.k]=Math.max.apply(null,vals);
+    peakAt[s.k]=vals.indexOf(peak[s.k]);
+  });
+  var bars=rows.map(function(r,ri){
+    var gx=padL+ri*gw+5;
+    return series.map(function(s,si){
+      var v=_chNum(r[s.k]),h=Math.max(v>0?2:0,plot*(v/max)),x=gx+si*(bw+2),y=padT+plot-h;
+      var lab=(v>0&&ri===peakAt[s.k])?'<text x="'+(x+bw/2)+'" y="'+(y-5)+'" text-anchor="middle" class="ch-val">'+
+              _dspEsc(_chFmt(v))+'</text>':"";
+      return '<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="4" fill="'+s.color+
+        '"><title>'+_dspEsc(r.label+" · "+s.label+": "+_chFmt(v))+'</title></rect>'+lab;
+    }).join("");
+  }).join("");
+  var axis=rows.map(function(r,ri){
+    return '<text x="'+(padL+ri*gw+gw/2)+'" y="'+(H-10)+'" text-anchor="middle" class="ch-ax">'+
+      _dspEsc(r.label)+'</text>';}).join("");
+  var legend=series.length>1 ? '<div class="chart-legend">'+series.map(function(s){
+      return '<span><i style="background:'+s.color+'"></i>'+_dspEsc(s.label)+'</span>';}).join("")+'</div>' : "";
+  return legend+'<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg" data-scale="0-'+Math.round(max)+'">'+
+    '<line x1="'+padL+'" y1="'+(padT+plot)+'" x2="'+(W-padL)+'" y2="'+(padT+plot)+'" class="ch-base"/>'+
+    bars+axis+'</svg>';
+}
+
+function svgFunnel(stages){
+  stages=stages||[];
+  var W=760,rowH=34,H=Math.max(60,stages.length*rowH+16);
+  if(!stages.length)
+    return '<svg viewBox="0 0 '+W+' 60" role="img" class="ch-svg"><text x="'+(W/2)+
+      '" y="34" text-anchor="middle" class="ch-empty">No orders yet</text></svg>';
+  var max=Math.max.apply(null,stages.map(function(s){return s.n;}))||1;
+  var bars=stages.map(function(s,i){
+    var w=Math.max(s.n>0?3:0,(W-190)*(s.n/max)),y=10+i*rowH;
+    return '<text x="0" y="'+(y+16)+'" class="ch-ax ch-ax-l">'+_dspEsc(s.label)+'</text>'+
+      '<rect x="150" y="'+y+'" width="'+w+'" height="20" rx="4" fill="'+CHART_A+
+      '"><title>'+_dspEsc(s.label+": "+s.n)+'</title></rect>'+
+      '<text x="'+(150+w+8)+'" y="'+(y+15)+'" class="ch-val">'+s.n+'</text>';}).join("");
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" class="ch-svg" data-scale="0-'+max+'">'+bars+'</svg>';
+}
+
+function renderMoneyCharts(){
+  var el=document.getElementById("money-charts");if(!el)return;
+  var po=((typeof _pnl!=="undefined"&&_pnl)||{}).orders||[];
+  var all=(typeof orders!=="undefined"&&orders)||[];
+  var gc=gmvCostSeries(po);
+  var gap=gc.excluded?('<p class="ch-note">'+gc.excluded+' order'+(gc.excluded===1?" is":"s are")+
+    ' left out of this chart because the buying price behind '+(gc.excluded===1?"it is":"them is")+
+    ' not complete. Leaving '+(gc.excluded===1?"it":"them")+' in would show a margin nobody entered.</p>'):"";
+  el.innerHTML=
+    '<div class="ch-box"><h4>What came in, week by week</h4>'+svgBars(weekSeries(po,8))+'</div>'+
+    '<div class="ch-box"><h4>What came in against what the jeans cost</h4>'+svgBars(gc)+gap+'</div>'+
+    '<div class="ch-box"><h4>Where your orders are sitting</h4>'+svgFunnel(funnelStages(all))+'</div>';
+}
+/* ===== TODAY =====
+   A list of things to act on, not a grid of numbers. Each watcher returns null
+   when it has nothing to report, so a quiet day shows a short list - that is
+   the signal. Every figure here is read from a source the P&L also reads;
+   nothing is recomputed, so Today and the P&L cannot disagree. */
+var _tdLoaded=false,_tdMissing=[];
+function _tdOlder(when,days){if(!when)return false;var t=new Date(when).getTime();
+  return isFinite(t)&&(Date.now()-t)>days*864e5;}
+function _tdPlural(n,one,many){return n===1?one:many;}
+
+var WATCHERS=[
+  // Shipped and then forgotten. status stays "confirmed" while tracking exists.
+  {id:"stuck_shipped",severity:"warn",test:function(c){
+    var os=(c.orders||[]).filter(function(o){
+      return o&&o.status==="confirmed"&&o.tracking_id&&_tdOlder(o.tracking_added_at,7);});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"orders",
+      text:os.length+_tdPlural(os.length," order was"," orders were")+" shipped over a week ago and never closed out"};}},
+
+  // The total on the order does not match the things in it. Read straight off
+  // the pnl_orders view, which already decides this - no second arithmetic.
+  {id:"total_mismatch",severity:"warn",test:function(c){
+    var os=(((c.pnl||{}).orders)||[]).filter(function(o){return o&&o.total_mismatch===true;});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"pnl",
+      text:os.length+_tdPlural(os.length," order's total does"," orders' totals do")+" not match what is in them"};}},
+
+  {id:"price_looks_wrong",severity:"warn",test:function(c){
+    var os=(((c.pnl||{}).orders)||[]).filter(function(o){return o&&o.price_looks_wrong===true;});
+    if(!os.length)return null;
+    return {n:os.length,goTo:"pnl",
+      text:"The price looks wrong on "+os.length+_tdPlural(os.length," order"," orders")};}},
+
+  {id:"returns_open",severity:"warn",test:function(c){
+    var rs=(((c.pnl||{}).returns)||[]).filter(function(r){
+      return r&&!r.resolved_on&&_tdOlder(r.initiated_on,7);});
+    if(!rs.length)return null;
+    return {n:rs.length,goTo:"orders",
+      text:rs.length+_tdPlural(rs.length," return has"," returns have")+" been open more than a week"};}},
+
+  // One size left and the product is still live.
+  {id:"last_size",severity:"warn",test:function(c){
+    var hits=(c.products||[]).filter(function(p){
+      if(!p||!p.stock||typeof p.stock!=="object")return false;
+      if((p.badges||[]).indexOf("sold")>-1)return false;
+      var zs=(p.sizes&&p.sizes.length?p.sizes:Object.keys(p.stock)).filter(function(z){return z in p.stock;});
+      return zs.filter(function(z){return (+p.stock[z]||0)>0;}).length===1;});
+    if(!hits.length)return null;
+    return {n:hits.length,goTo:"lowstock",
+      text:hits.length===1?(String(hits[0].name)+" is down to one size")
+                          :(hits.length+" products are down to one size")};}},
+
+  // Money that never arrived. Counted and totalled, never called revenue:
+  // an unpaid checkout is interest, not income.
+  {id:"unpaid_checkouts",severity:"note",test:function(c){
+    var ab=c.abandoned||[];if(!ab.length)return null;
+    var sum=ab.reduce(function(t,o){return t+(Number(o&&o.total)||0);},0);
+    return {n:ab.length,goTo:"orders",
+      text:ab.length+" checkouts never got paid, "+inr(sum)+" between them"};}},
+
+  // Blank is not zero. A cost of 0 is a price somebody entered; absent is a gap.
+  {id:"no_buy_price",severity:"note",test:function(c){
+    var costs=c.costs||{};
+    var gaps=(c.products||[]).filter(function(p){
+      if(!p)return false;var v=costs[p.id];return v===null||v===undefined||v==="";});
+    if(!gaps.length)return null;
+    return {n:gaps.length,goTo:"pnl",
+      text:"Buying price missing on "+gaps.length+_tdPlural(gaps.length," product"," products")+
+           " - the profit line stays blocked until "+_tdPlural(gaps.length,"it is","they are")+" in"};}}
+];
+
+function todayCtx(){
+  return {ready:_tdLoaded,missing:_tdMissing,
+    orders:(typeof orders!=="undefined"&&orders)||[],
+    pnl:(typeof _pnl!=="undefined"&&_pnl)||{orders:[],returns:[]},
+    products:(typeof products!=="undefined"&&products)||[],
+    abandoned:(typeof abandonedOrders!=="undefined"&&abandonedOrders)||[],
+    costs:(typeof _prodCost!=="undefined"&&_prodCost)||{}};
+}
+
+function todayHtml(c){
+  c=c||{};
+  if(!c.ready)return '<div class="td-wait">Checking your shop…</div>';
+  var rows=[];
+  WATCHERS.forEach(function(w){var r=null;try{r=w.test(c);}catch(e){r=null;}if(r)rows.push({w:w,r:r});});
+  // A load that failed is named. Without this an unreachable backend would
+  // read as an all-clear, which is worse than showing nothing.
+  var miss=(c.missing||[]).length
+    ? '<p class="td-miss">Could not check '+_dspEsc((c.missing||[]).join(" or "))+
+      ', so anything that depends on it is not in this list.</p>' : '';
+  if(!rows.length)return '<div class="td-clear"><b>All clear</b> — nothing needs you right now.</div>'+miss;
+  return '<ul class="td-list">'+rows.map(function(x){
+      return '<li class="td-row td-'+x.w.severity+'"><span class="td-txt">'+_dspEsc(x.r.text)+'</span>'+
+        (x.r.goTo?'<button type="button" class="td-go" onclick="apTab(\''+_dspEsc(x.r.goTo)+'\')">Open</button>':'')+
+        '</li>';}).join('')+'</ul>'+miss;
+}
+
+function renderToday(){
+  var el=document.getElementById("today-body");if(!el)return;
+  el.innerHTML=todayHtml(todayCtx());
+}
+
+async function loadToday(){
+  _tdMissing=[];
+  try{if(typeof loadOrdersFromSupabase==="function")await loadOrdersFromSupabase();}
+  catch(e){_tdMissing.push("your orders");}
+  try{if(typeof loadAbandonedCount==="function")await loadAbandonedCount();}
+  catch(e){_tdMissing.push("the unpaid checkouts");}
+  if(typeof _pnl!=="undefined"&&!_pnl&&typeof plFn==="function"){
+    try{_pnl=await plFn("pnl");}catch(e){_tdMissing.push("the P&L");}
+  }
+  _tdLoaded=true;
+  renderToday();
+}
+/* ===== DOORS =====
+   A grouping layer over the existing sections. apTab(id) stays the one function
+   that shows a section, so every deep link already in the panel keeps working;
+   the doors only decide which group of sections is on screen. Settings is a
+   gear, not a door. */
+var AP_DOORS=[
+  {id:"today",    label:"Today",     sections:["today"]},
+  {id:"orders",   label:"Orders",    sections:["orders","lifeline"]},
+  {id:"money",    label:"Money",     sections:["pnl","dashboard","payment"]},
+  {id:"catalogue",label:"Catalogue", sections:["products","add","lowstock","fits","sequence","vault"]},
+  {id:"site",     label:"Site",      sections:["site","faq","sizeguide","banner","instagrid","stories","wall","reviews"]}
+];
+var _apCur="products";
+function _doorOf(sec){for(var i=0;i<AP_DOORS.length;i++){if(AP_DOORS[i].sections.indexOf(sec)>-1)return AP_DOORS[i].id;}return null;}
+function _doorById(id){for(var i=0;i<AP_DOORS.length;i++){if(AP_DOORS[i].id===id)return AP_DOORS[i];}return null;}
+function apDoor(id){var d=_doorById(id);if(d&&d.sections.length)apTab(d.sections[0]);}
+// Marks the open door and shows only its sub-nav. Settings belongs to no door,
+// so every sub-nav hides and no door reads as active - which is correct.
+function _paintDoors(sec){
+  var door=_doorOf(sec)||(sec==="settings"?"settings":null);
+  var ds=document.querySelectorAll("#ap .apdoor");
+  for(var i=0;i<ds.length;i++)ds[i].classList.toggle("act",ds[i].getAttribute("data-door")===door);
+  var ns=document.querySelectorAll("#ap .apsub");
+  for(var j=0;j<ns.length;j++)ns[j].style.display=(ns[j].getAttribute("data-door")===door)?"":"none";
+  if(door)applyTabOrder();
+}
+function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl().then(function(){try{renderMoneyCharts();}catch(e){}});}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
-  if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();}
+  if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();if(t==="today"){renderToday();loadToday();}}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
 function ldProds(){
   document.getElementById("pcnt").textContent=`(${products.length})`;
@@ -1348,7 +1747,7 @@ function prodSearchify(sel){
    "⇄ Arrange" → drag tabs (desktop) or use ◀ ▶ (phone), "Done" saves.
    Order is remembered on this device; "Reset" restores the default. */
 function _tabKey(b){const m=(b.getAttribute("onclick")||"").match(/apTab\('([a-z]+)'\)/);return m?m[1]:null;}
-function _tabsEl(){return document.querySelector("#ap .aptabs");}
+function _tabsEl(){var d=_doorOf(_apCur);return d?document.querySelector('#ap .apsub[data-door="'+d+'"]'):null;}
 function applyTabOrder(){
   const bar=_tabsEl();if(!bar)return;
   let order=[];try{order=JSON.parse(localStorage.getItem("ds_admin_tabs")||"[]");}catch(e){}
@@ -1357,7 +1756,7 @@ function applyTabOrder(){
   order.forEach(k=>{const b=btns.find(x=>_tabKey(x)===k);if(b)bar.insertBefore(b,arr||null);});
   btns.filter(b=>!order.includes(_tabKey(b))).forEach(b=>bar.insertBefore(b,arr||null));   // tabs added later stay visible
 }
-function _saveTabOrder(){const bar=_tabsEl();const o=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);try{localStorage.setItem("ds_admin_tabs",JSON.stringify(o));}catch(e){}}
+function _saveTabOrder(){const bar=_tabsEl();if(!bar)return;const mine=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);let prev=[];try{prev=JSON.parse(localStorage.getItem("ds_admin_tabs")||"[]");}catch(e){}if(!Array.isArray(prev))prev=[];const out=prev.filter(k=>mine.indexOf(k)<0).concat(mine);try{localStorage.setItem("ds_admin_tabs",JSON.stringify(out));}catch(e){}}
 function tabArrange(on){
   const bar=_tabsEl();if(!bar)return;
   bar.classList.toggle("arr",on);
@@ -1371,8 +1770,8 @@ function tabArrange(on){
   if(ctl)ctl.innerHTML=on?'✓ Done <span class="tab-reset" title="Back to the original order">Reset</span>':"⇄ Arrange";
   if(!on)_saveTabOrder();
 }
-(function(){
-  const bar=_tabsEl();if(!bar)return;
+function _wireArrange(bar){
+  if(!bar)return;
   bar.insertAdjacentHTML("beforeend",'<button type="button" class="atab atab-arr" title="Rearrange tabs">⇄ Arrange</button>');
   const DEFAULT=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);
   let dragged=null;
@@ -1396,8 +1795,8 @@ function tabArrange(on){
     const over=e.target.closest(".atab");if(!over||over===dragged||!_tabKey(over))return;
     const r=over.getBoundingClientRect();bar.insertBefore(dragged,(e.clientX-r.left)>r.width/2?over.nextSibling:over);
   });
-  applyTabOrder();
-})();
+}
+(function(){var ns=document.querySelectorAll("#ap .apsub");for(var i=0;i<ns.length;i++)_wireArrange(ns[i]);applyTabOrder();})();
 /* ===== CUSTOMER LIFELINE =====
    One search (order ID / phone / email / AWB / name) → the customer's whole
    story: every order and abandoned checkout, payment, shipment, address,
@@ -3523,8 +3922,10 @@ function plRangeLabel(){
 }
 
 /* ---------- the numbers ---------- */
-function plTotals(){
-  const rows=plRows();
+function plTotals(rowsIn){
+  // rowsIn lets Ask reuse this exact arithmetic over its own period without
+  // touching the P&L tab's range. Called with no argument it behaves as before.
+  const rows=rowsIn||plRows();
   const t={orders:rows.length,units:0,units_costed:0,gmv:0,cogs:0,cod_charge:0,
     gst:0,shipping:0,ship_entered:0,shipped:0,cod_remit:0,packaging:0,
     payfee:0,payfee_known:0,mismatch:0};
@@ -3545,7 +3946,7 @@ function plTotals(){
 
   // Month-keyed extras (returns / losses / opex) clipped to the same range.
   const months=new Set(rows.map(r=>r.order_date.slice(0,8)+"01"));
-  const inR=m=>_pnlRange==="all"?true:months.has(String(m).slice(0,8)+"01");
+  const inR=m=>(!rowsIn&&_pnlRange==="all")?true:months.has(String(m).slice(0,8)+"01");
   t.refunds=0;t.ret_ship=0;t.ret_fees=0;t.returns_n=0;t.returns_units=0;
   ((_pnl&&_pnl.returns)||[]).forEach(r=>{ if(!inR(r.initiated_on))return;
     t.returns_n++;t.returns_units+=Number(r.units||0);
@@ -3748,9 +4149,10 @@ function plWaterfall(t,gaps){
   push("Plus exchange fees collected", t.ret_fees?"what customers paid to swap":"none collected",
        t.ret_fees,"pos","");
 
-  const contribBlocked = blocked || !t.ship_entered || !t.repl_known || !t.restock_known;
-  push("Contribution", contribBlocked?("blocked — needs "+[!t.cogs_cov?"cost of goods":null,!t.ship_entered?"delivery charges":null,!t.repl_known?"the missing replacement costs":null,!t.restock_known?"the buying price of what came back into stock":null].filter(Boolean).join(", ")):"what each sale leaves after every variable cost",
-       contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees),"sum","pl-sum");
+  const _contrib = plContribution(t,gaps);
+  const contribBlocked = _contrib.blocked;
+  push("Contribution", contribBlocked?("blocked — "+_contrib.why):"what each sale leaves after every variable cost",
+       _contrib.value,"sum","pl-sum");
   push("Less running costs",
        t.opex_n ? ("rent, salary, ads etc across "+plN(t.opex_n)+" entries")
                 : (t.opex_nil ? ("confirmed nil"+(t.opex_nil_on?" on "+plDay(t.opex_nil_on):"")+" - no rent, salary or ad spend")
@@ -4117,9 +4519,13 @@ async function saveShipGrid(){
     if(!s)return;
     const row={order_id:tr.dataset.oid};
     let any=false;
-    if(String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
-    if(String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
-    if(String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
+    // A prepaid row renders "n/a - prepaid" as a span, so there is no COD input
+    // on it at all. Reading .value off that missing cell threw, which killed the
+    // whole click: the Save button looked dead whenever a prepaid order was in
+    // the list. Every cell is optional here, exactly as the bulk fill treats them.
+    if(s&&String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
+    if(f&&String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
+    if(p&&String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
     if(c&&c.value){row.courier=c.value;any=true;}
     if(any)rows.push(row);
   });
