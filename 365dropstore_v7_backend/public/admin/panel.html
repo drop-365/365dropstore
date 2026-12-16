@@ -46,6 +46,17 @@
 
   <!-- ===== TODAY ===== -->
   <div id="tab-today" class="apsec">
+    <div class="ask-box">
+      <label for="ask-q">Ask about your shop</label>
+      <div class="ask-row">
+        <input id="ask-q" type="text" autocomplete="off"
+               placeholder="how much profit this month"
+               onkeydown="if(event.key==='Enter')askRun()">
+        <button type="button" class="ask-go" onclick="askRun()">Ask</button>
+      </div>
+      <p class="ask-note">Answered from your own backend. Nothing here is guessed, and anything I cannot work out I say so.</p>
+      <div id="ask-out"></div>
+    </div>
     <div id="today-body"></div>
   </div>
 

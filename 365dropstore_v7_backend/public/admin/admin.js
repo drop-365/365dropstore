@@ -525,6 +525,136 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
+/* The one contribution formula. The P&L tab and Ask both read it, so the two
+   can never quote different profit for the same period. Blocked means a cost
+   nobody entered sits underneath it - we say so rather than show a number. */
+function plContribution(t,gaps){
+  gaps=gaps||plGaps(t);
+  var needsCogs=gaps.some(function(g){return g.k==="cogs";});
+  var blocked=needsCogs||!t.ship_entered||!t.repl_known||!t.restock_known;
+  return {blocked:blocked,
+    why:blocked?("needs "+[needsCogs?"cost of goods":null,
+        !t.ship_entered?"delivery charges":null,
+        !t.repl_known?"the missing replacement costs":null,
+        !t.restock_known?"the buying price of what came back into stock":null
+      ].filter(Boolean).join(", ")):null,
+    value:blocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total
+      -t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees)};
+}
+
+/* ===== ASK =====
+   No model, no API, no cost. A question is matched against a short list of
+   measures and periods; anything it does not recognise gets no answer at all.
+   Guessing at a question about money is worse than saying "I cannot answer
+   that", so there is no fallback. */
+var ASK_MEASURES=[
+  {k:"units",  re:/\b(units?|pairs?|pieces?|kitne|how many|bike|bika|beche)\b/i},
+  {k:"returns",re:/\b(returns?|returned|wapas|wapsi|exchanges?)\b/i},
+  {k:"fees",   re:/\b(fees?|charges?|razorpay|payment fee|commission)\b/i},
+  {k:"profit", re:/\b(profit|margin|munafa|faida|kamaya|kamai|earned?|bacha)\b/i},
+  {k:"gmv",    re:/\b(gmv|revenue|sales?|sold|bikri|turnover|aaya|total)\b/i}
+];
+var ASK_PERIODS=[
+  {k:"last_month",label:"last month",  re:/\b(last month|pichh?le mah(ine|ina)|previous month)\b/i},
+  {k:"this_month",label:"this month",  re:/\b(this month|is mah(ine|ina)|current month|is month)\b/i},
+  {k:"last_week",label:"the last 7 days",re:/\b(last week|this week|pichh?le haft(e|a)|7 days?)\b/i},
+  {k:"last_30",  label:"the last 30 days",re:/\b(30 days?|last month'?s|monthly)\b/i},
+  {k:"all",      label:"all time",     re:/\b(all time|ab tak|total|overall|till now|so far)\b/i}
+];
+
+function askParse(q){
+  q=String(q||"");
+  if(!q.trim())return null;
+  var m=null,i;
+  for(i=0;i<ASK_MEASURES.length;i++){if(ASK_MEASURES[i].re.test(q)){m=ASK_MEASURES[i].k;break;}}
+  if(!m)return null;                      // not recognised: no answer, no guess
+  var p=ASK_PERIODS[1];                   // nothing said: this month, and the answer says so
+  for(i=0;i<ASK_PERIODS.length;i++){if(ASK_PERIODS[i].re.test(q)){p=ASK_PERIODS[i];break;}}
+  return {measure:m,period:p.k,periodLabel:p.label};
+}
+
+function _askRange(k){
+  var now=new Date(),y=now.getFullYear(),mo=now.getMonth();
+  if(k==="this_month")return {from:new Date(y,mo,1),to:null};
+  if(k==="last_month")return {from:new Date(y,mo-1,1),to:new Date(y,mo,1)};
+  if(k==="last_week") return {from:new Date(now.getTime()-7*864e5),to:null};
+  if(k==="last_30")   return {from:new Date(now.getTime()-30*864e5),to:null};
+  return {from:null,to:null};
+}
+function _askRows(rows,k){
+  var r=_askRange(k);
+  return (rows||[]).filter(function(x){
+    if(!x||!x.order_date)return false;
+    var d=new Date(x.order_date).getTime();
+    if(!isFinite(d))return false;
+    if(r.from&&d<r.from.getTime())return false;
+    if(r.to&&d>=r.to.getTime())return false;
+    return true;});
+}
+
+// "this month" needs no preposition, "the last 7 days" does.
+function _askIn(l){return (String(l).indexOf("the ")===0?"in ":"")+l;}
+function askAnswer(q,ctx){
+  var p=askParse(q);if(!p)return null;
+  var rows=_askRows((ctx&&ctx.rows)||[],p.period);
+  if(!rows.length)
+    return {text:"No orders "+_askIn(p.periodLabel)+", so there is nothing to work out.",
+            working:[],gap:null,goTo:"pnl"};
+  var t=plTotals(rows),gaps=plGaps(t);
+  var gap=gaps.length?gaps.map(function(g){return g.s;}).join(" "):null;
+  var work=["From "+t.orders+" order"+(t.orders===1?"":"s")+" "+_askIn(p.periodLabel)+".",
+            "What came in: "+inr(Math.round(t.gmv))+"."];
+  if(t.refunds)work.push("Refunded back: "+inr(Math.round(t.refunds))+".");
+
+  if(p.measure==="gmv")
+    return {text:"What came in "+_askIn(p.periodLabel)+" is "+inr(Math.round(t.gmv))+".",
+            working:work,gap:gap,goTo:"pnl"};
+  if(p.measure==="units")
+    return {text:t.units+" pair"+(t.units===1?"":"s")+" went out "+_askIn(p.periodLabel)+".",
+            working:work,gap:gap,goTo:"pnl"};
+  if(p.measure==="returns")
+    return {text:t.returns_n+" return"+(t.returns_n===1?"":"s")+" "+_askIn(p.periodLabel)+
+              (t.returns_units?(", "+t.returns_units+" pair"+(t.returns_units===1?"":"s")):"")+".",
+            working:work.concat(["Refunds paid out: "+inr(Math.round(t.refunds))+"."]),
+            gap:gap,goTo:"orders"};
+  if(p.measure==="fees"){
+    work.push("Razorpay fees are measured, not estimated.");
+    return {text:"Payment fees "+_askIn(p.periodLabel)+" came to "+inr(Math.round(t.payfee_total))+".",
+            working:work,gap:gap,goTo:"pnl"};
+  }
+  // profit
+  var c=plContribution(t,gaps);
+  if(c.blocked)
+    return {text:"Profit for "+p.periodLabel+" cannot be worked out yet - it "+c.why+".",
+            working:work,gap:gap,goTo:"pnl"};
+  work.push("Less cost of goods "+inr(Math.round(t.cogs))+", delivery "+inr(Math.round(t.shipping))+
+            ", packaging "+inr(Math.round(t.packaging))+", payment fees "+inr(Math.round(t.payfee_total))+".");
+  return {text:"Profit for "+p.periodLabel+" is "+inr(Math.round(c.value))+
+            " - that is after every variable cost, before rent, salary and ads.",
+          working:work,gap:gap,goTo:"pnl"};
+}
+
+function askRun(){
+  var box=document.getElementById("ask-q"),out=document.getElementById("ask-out");
+  if(!box||!out)return;
+  var q=box.value||"";
+  var pnlRows=((typeof _pnl!=="undefined"&&_pnl)||{}).orders||[];
+  var a=null;try{a=askAnswer(q,{rows:pnlRows});}catch(e){a=null;}
+  if(!a){
+    out.innerHTML='<div class="ask-no"><b>I cannot answer that one.</b>'+
+      '<p>I only answer from what is in your own backend, and I never guess. Try: '+
+      '"how much profit this month", "gmv last month", "kitne pair bike is mahine", '+
+      '"returns last week", "payment fees this month".</p></div>';
+    return;
+  }
+  out.innerHTML='<div class="ask-a"><p class="ask-text">'+_dspEsc(a.text)+'</p>'+
+    (a.working.length?'<ul class="ask-work">'+a.working.map(function(w){
+        return '<li>'+_dspEsc(w)+'</li>';}).join("")+'</ul>':"")+
+    (a.gap?'<p class="ask-gap">'+_dspEsc(a.gap)+'</p>':"")+
+    (a.goTo?'<button type="button" class="td-go" onclick="apTab(\''+_dspEsc(a.goTo)+'\')">Open the working</button>':"")+
+    '</div>';
+}
+
 /* ===== MONEY CHARTS =====
    Hand-rolled SVG, no library. Palette validated with the dataviz validator:
    #C0392B / #2E86C1 pass lightness, chroma, CVD separation, normal-vision
@@ -3792,8 +3922,10 @@ function plRangeLabel(){
 }
 
 /* ---------- the numbers ---------- */
-function plTotals(){
-  const rows=plRows();
+function plTotals(rowsIn){
+  // rowsIn lets Ask reuse this exact arithmetic over its own period without
+  // touching the P&L tab's range. Called with no argument it behaves as before.
+  const rows=rowsIn||plRows();
   const t={orders:rows.length,units:0,units_costed:0,gmv:0,cogs:0,cod_charge:0,
     gst:0,shipping:0,ship_entered:0,shipped:0,cod_remit:0,packaging:0,
     payfee:0,payfee_known:0,mismatch:0};
@@ -3814,7 +3946,7 @@ function plTotals(){
 
   // Month-keyed extras (returns / losses / opex) clipped to the same range.
   const months=new Set(rows.map(r=>r.order_date.slice(0,8)+"01"));
-  const inR=m=>_pnlRange==="all"?true:months.has(String(m).slice(0,8)+"01");
+  const inR=m=>(!rowsIn&&_pnlRange==="all")?true:months.has(String(m).slice(0,8)+"01");
   t.refunds=0;t.ret_ship=0;t.ret_fees=0;t.returns_n=0;t.returns_units=0;
   ((_pnl&&_pnl.returns)||[]).forEach(r=>{ if(!inR(r.initiated_on))return;
     t.returns_n++;t.returns_units+=Number(r.units||0);
@@ -4017,9 +4149,10 @@ function plWaterfall(t,gaps){
   push("Plus exchange fees collected", t.ret_fees?"what customers paid to swap":"none collected",
        t.ret_fees,"pos","");
 
-  const contribBlocked = blocked || !t.ship_entered || !t.repl_known || !t.restock_known;
-  push("Contribution", contribBlocked?("blocked — needs "+[!t.cogs_cov?"cost of goods":null,!t.ship_entered?"delivery charges":null,!t.repl_known?"the missing replacement costs":null,!t.restock_known?"the buying price of what came back into stock":null].filter(Boolean).join(", ")):"what each sale leaves after every variable cost",
-       contribBlocked?null:(t.net_revenue-t.cogs-t.shipping-t.cod_remit-t.payfee_total-t.packaging-t.losses-t.loss_refunds-t.ret_ship-t.repl+t.restock+t.ret_fees),"sum","pl-sum");
+  const _contrib = plContribution(t,gaps);
+  const contribBlocked = _contrib.blocked;
+  push("Contribution", contribBlocked?("blocked — "+_contrib.why):"what each sale leaves after every variable cost",
+       _contrib.value,"sum","pl-sum");
   push("Less running costs",
        t.opex_n ? ("rent, salary, ads etc across "+plN(t.opex_n)+" entries")
                 : (t.opex_nil ? ("confirmed nil"+(t.opex_nil_on?" on "+plDay(t.opex_nil_on):"")+" - no rent, salary or ad spend")
