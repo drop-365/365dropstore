@@ -4519,9 +4519,13 @@ async function saveShipGrid(){
     if(!s)return;
     const row={order_id:tr.dataset.oid};
     let any=false;
-    if(String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
-    if(String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
-    if(String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
+    // A prepaid row renders "n/a - prepaid" as a span, so there is no COD input
+    // on it at all. Reading .value off that missing cell threw, which killed the
+    // whole click: the Save button looked dead whenever a prepaid order was in
+    // the list. Every cell is optional here, exactly as the bulk fill treats them.
+    if(s&&String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
+    if(f&&String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
+    if(p&&String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
     if(c&&c.value){row.courier=c.value;any=true;}
     if(any)rows.push(row);
   });
