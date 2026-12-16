@@ -891,14 +891,6 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .ret-total-bad{background:#FAEEEC;border-color:rgba(192,57,43,.32);color:#7A251B}
 #ap .ret-total-bad b{color:#8E2C21}
 
-/* Secondary ink for everything this redesign adds. On the three dark themes
-   it is the panel's own --off. On light, --off is #7A756E, which measures
-   3.25:1 on the cream card surface - under the 4.5 body text needs.
-   #57524B measures 4.79:1 at worst across all four cream surfaces.
-   Kept as a new variable so the rest of the panel is untouched. */
-#ap{--ds-sub:var(--off)}
-#ap[data-theme="light"]{--ds-sub:#57524B}
-
 /* ===== DOORS =====
    Five doors over the existing sections. Everything here is scoped under #ap
    and built from the per-theme vars (--bg, --bg2, --bg3, --line, --white,
@@ -907,7 +899,7 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
    near-black on the three dark ones. */
 #ap .apdoors{display:flex;gap:6px;align-items:center;padding:10px 22px 0;
   background:var(--bg2);border-bottom:1px solid var(--line)}
-#ap .apdoor{background:var(--bg);color:var(--ds-sub);border:1px solid var(--line);
+#ap .apdoor{background:var(--bg);color:var(--off);border:1px solid var(--line);
   border-bottom:none;border-radius:8px 8px 0 0;padding:10px 18px;
   font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   cursor:pointer;position:relative;top:1px;white-space:nowrap}
@@ -952,7 +944,7 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
   border-radius:7px;padding:7px 14px;font-size:12px;font-weight:600;
   letter-spacing:.05em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 #ap .td-go:hover{border-color:#C0392B}
-#ap .td-miss{margin:10px 0 0;color:var(--ds-sub);font-size:13px;line-height:1.5}
+#ap .td-miss{margin:10px 0 0;color:var(--off);font-size:13px;line-height:1.5}
 @media (max-width:767px){
   #ap .td-row{flex-wrap:wrap}
   #ap .td-go{width:100%}
@@ -967,12 +959,12 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
   letter-spacing:.06em;text-transform:uppercase}
 #ap .ch-svg{width:100%;height:auto;display:block;overflow:visible}
 #ap .ch-base{stroke:var(--line);stroke-width:1}
-#ap .ch-ax{fill:var(--ds-sub);font-size:11px}
+#ap .ch-ax{fill:var(--off);font-size:11px}
 #ap .ch-ax-l{text-anchor:start}
 #ap .ch-val{fill:var(--white);font-size:11px;font-weight:600}
-#ap .ch-empty{fill:var(--ds-sub);font-size:13px}
-#ap .ch-note{margin:12px 0 0;color:var(--ds-sub);font-size:12.5px;line-height:1.5}
-#ap .chart-legend{display:flex;gap:16px;margin:0 0 10px;color:var(--ds-sub);font-size:12px}
+#ap .ch-empty{fill:var(--off);font-size:13px}
+#ap .ch-note{margin:12px 0 0;color:var(--off);font-size:12.5px;line-height:1.5}
+#ap .chart-legend{display:flex;gap:16px;margin:0 0 10px;color:var(--off);font-size:12px}
 #ap .chart-legend span{display:inline-flex;align-items:center;gap:6px}
 #ap .chart-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 
@@ -984,25 +976,18 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .ask-row{display:flex;gap:8px}
 #ap .ask-row input{flex:1;background:var(--bg);color:var(--white);border:1px solid var(--line);
   border-radius:8px;padding:11px 13px;font-size:14px;font-family:inherit}
-#ap .ask-row input::placeholder{color:var(--ds-sub)}
+#ap .ask-row input::placeholder{color:var(--off)}
 #ap .ask-row input:focus{outline:none;border-color:#C0392B}
 #ap .ask-go{background:#C0392B;color:#fff;border:0;border-radius:8px;padding:11px 20px;
   font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-#ap .ask-note{margin:9px 0 0;color:var(--ds-sub);font-size:12px;line-height:1.5}
+#ap .ask-note{margin:9px 0 0;color:var(--off);font-size:12px;line-height:1.5}
 #ap .ask-a,#ap .ask-no{margin:14px 0 0;padding:14px 16px;background:var(--bg);
   border:1px solid var(--line);border-radius:9px}
 #ap .ask-text{margin:0;color:var(--white);font-size:15px;line-height:1.5;font-weight:600}
 #ap .ask-no b{color:var(--white);font-size:14px}
-#ap .ask-no p{margin:7px 0 0;color:var(--ds-sub);font-size:13px;line-height:1.55}
-#ap .ask-work{margin:11px 0 0;padding:0 0 0 18px;color:var(--ds-sub);font-size:13px;line-height:1.6}
+#ap .ask-no p{margin:7px 0 0;color:var(--off);font-size:13px;line-height:1.55}
+#ap .ask-work{margin:11px 0 0;padding:0 0 0 18px;color:var(--off);font-size:13px;line-height:1.6}
 #ap .ask-gap{margin:11px 0 0;padding:10px 12px;background:var(--bg3);border-left:3px solid #C0392B;
   border-radius:0 6px 6px 0;color:var(--white);font-size:13px;line-height:1.55}
 #ap .ask-a .td-go{margin:12px 0 0}
 @media (max-width:767px){#ap .ask-row{flex-wrap:wrap}#ap .ask-go{width:100%}}
-
-/* The active sub-nav tab resolved to near-black ink on the three dark themes
-   (measured 1.08:1 on default, i.e. invisible) while reading correctly at
-   13.48:1 on light. Pre-existing - the old flat tab bar had the same ratios -
-   but the doors put a sub-nav on four screens instead of one, so it is worth
-   pinning here. Light is left exactly as it was. */
-#ap:not([data-theme="light"]) .atab.act{color:var(--white)!important}
