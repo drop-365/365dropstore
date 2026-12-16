@@ -890,3 +890,37 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
 #ap .ret-total-ok i{color:#2C5F8A;font-style:normal;font-weight:600}
 #ap .ret-total-bad{background:#FAEEEC;border-color:rgba(192,57,43,.32);color:#7A251B}
 #ap .ret-total-bad b{color:#8E2C21}
+
+/* ===== DOORS =====
+   Five doors over the existing sections. Everything here is scoped under #ap
+   and built from the per-theme vars (--bg, --bg2, --bg3, --line, --white,
+   --off), which each theme redefines to an OPAQUE colour. That is deliberate:
+   a translucent tint reads correctly on the light theme and composites to
+   near-black on the three dark ones. */
+#ap .apdoors{display:flex;gap:6px;align-items:center;padding:10px 22px 0;
+  background:var(--bg2);border-bottom:1px solid var(--line)}
+#ap .apdoor{background:var(--bg);color:var(--off);border:1px solid var(--line);
+  border-bottom:none;border-radius:8px 8px 0 0;padding:10px 18px;
+  font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  cursor:pointer;position:relative;top:1px;white-space:nowrap}
+#ap .apdoor:hover{color:var(--white)}
+#ap .apdoor.act{background:var(--bg3);color:var(--white);box-shadow:inset 0 2px 0 #C0392B}
+#ap[data-theme="mono"] .apdoor.act{box-shadow:inset 0 2px 0 #fff}
+#ap[data-theme="ocean"] .apdoor.act{box-shadow:inset 0 2px 0 #3ca0dc}
+#ap .apdoor-gear{margin-left:auto;border:1px solid var(--line);border-radius:8px;
+  top:0;padding:9px 13px;font-size:15px;letter-spacing:0}
+#ap .apsub{background:var(--bg3);border-bottom:1px solid var(--line)}
+#ap .atab-gearm{display:none}
+
+@media (max-width:767px){
+  #ap .apdoors{position:fixed;left:0;right:0;bottom:0;z-index:40;
+    padding:6px 8px;gap:4px;background:var(--bg2);
+    border-top:1px solid var(--line);border-bottom:none}
+  #ap .apdoor{flex:1 1 0;top:0;border:none;border-radius:6px;padding:9px 4px;
+    font-size:10px;letter-spacing:.02em;text-align:center}
+  #ap .apdoor.act{background:var(--bg3)}
+  #ap .apdoor-gear{display:none}          /* reachable from the Site sub-nav instead */
+  #ap .atab-gearm{display:inline-flex}
+  #ap .apsub{overflow-x:auto}
+  #ap .apbody{padding-bottom:68px}
+}

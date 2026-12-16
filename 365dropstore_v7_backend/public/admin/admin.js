@@ -525,7 +525,33 @@ function setAdminTheme(t){
   // admin.js loads after the page, so DOMContentLoaded has already fired
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setAdminTheme(saved);});else setAdminTheme(saved);
 })();
-function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
+/* ===== DOORS =====
+   A grouping layer over the existing sections. apTab(id) stays the one function
+   that shows a section, so every deep link already in the panel keeps working;
+   the doors only decide which group of sections is on screen. Settings is a
+   gear, not a door. */
+var AP_DOORS=[
+  {id:"today",    label:"Today",     sections:["today"]},
+  {id:"orders",   label:"Orders",    sections:["orders","lifeline"]},
+  {id:"money",    label:"Money",     sections:["pnl","dashboard","payment"]},
+  {id:"catalogue",label:"Catalogue", sections:["products","add","lowstock","fits","sequence","vault"]},
+  {id:"site",     label:"Site",      sections:["site","faq","sizeguide","banner","instagrid","stories","wall","reviews"]}
+];
+var _apCur="products";
+function _doorOf(sec){for(var i=0;i<AP_DOORS.length;i++){if(AP_DOORS[i].sections.indexOf(sec)>-1)return AP_DOORS[i].id;}return null;}
+function _doorById(id){for(var i=0;i<AP_DOORS.length;i++){if(AP_DOORS[i].id===id)return AP_DOORS[i];}return null;}
+function apDoor(id){var d=_doorById(id);if(d&&d.sections.length)apTab(d.sections[0]);}
+// Marks the open door and shows only its sub-nav. Settings belongs to no door,
+// so every sub-nav hides and no door reads as active - which is correct.
+function _paintDoors(sec){
+  var door=_doorOf(sec)||(sec==="settings"?"settings":null);
+  var ds=document.querySelectorAll("#ap .apdoor");
+  for(var i=0;i<ds.length;i++)ds[i].classList.toggle("act",ds[i].getAttribute("data-door")===door);
+  var ns=document.querySelectorAll("#ap .apsub");
+  for(var j=0;j<ns.length;j++)ns[j].style.display=(ns[j].getAttribute("data-door")===door)?"":"none";
+  if(door)applyTabOrder();
+}
+function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl();}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
   if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
@@ -1348,7 +1374,7 @@ function prodSearchify(sel){
    "⇄ Arrange" → drag tabs (desktop) or use ◀ ▶ (phone), "Done" saves.
    Order is remembered on this device; "Reset" restores the default. */
 function _tabKey(b){const m=(b.getAttribute("onclick")||"").match(/apTab\('([a-z]+)'\)/);return m?m[1]:null;}
-function _tabsEl(){return document.querySelector("#ap .aptabs");}
+function _tabsEl(){var d=_doorOf(_apCur);return d?document.querySelector('#ap .apsub[data-door="'+d+'"]'):null;}
 function applyTabOrder(){
   const bar=_tabsEl();if(!bar)return;
   let order=[];try{order=JSON.parse(localStorage.getItem("ds_admin_tabs")||"[]");}catch(e){}
@@ -1357,7 +1383,7 @@ function applyTabOrder(){
   order.forEach(k=>{const b=btns.find(x=>_tabKey(x)===k);if(b)bar.insertBefore(b,arr||null);});
   btns.filter(b=>!order.includes(_tabKey(b))).forEach(b=>bar.insertBefore(b,arr||null));   // tabs added later stay visible
 }
-function _saveTabOrder(){const bar=_tabsEl();const o=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);try{localStorage.setItem("ds_admin_tabs",JSON.stringify(o));}catch(e){}}
+function _saveTabOrder(){const bar=_tabsEl();if(!bar)return;const mine=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);let prev=[];try{prev=JSON.parse(localStorage.getItem("ds_admin_tabs")||"[]");}catch(e){}if(!Array.isArray(prev))prev=[];const out=prev.filter(k=>mine.indexOf(k)<0).concat(mine);try{localStorage.setItem("ds_admin_tabs",JSON.stringify(out));}catch(e){}}
 function tabArrange(on){
   const bar=_tabsEl();if(!bar)return;
   bar.classList.toggle("arr",on);
@@ -1371,8 +1397,8 @@ function tabArrange(on){
   if(ctl)ctl.innerHTML=on?'✓ Done <span class="tab-reset" title="Back to the original order">Reset</span>':"⇄ Arrange";
   if(!on)_saveTabOrder();
 }
-(function(){
-  const bar=_tabsEl();if(!bar)return;
+function _wireArrange(bar){
+  if(!bar)return;
   bar.insertAdjacentHTML("beforeend",'<button type="button" class="atab atab-arr" title="Rearrange tabs">⇄ Arrange</button>');
   const DEFAULT=[...bar.querySelectorAll(".atab")].map(_tabKey).filter(Boolean);
   let dragged=null;
@@ -1396,8 +1422,8 @@ function tabArrange(on){
     const over=e.target.closest(".atab");if(!over||over===dragged||!_tabKey(over))return;
     const r=over.getBoundingClientRect();bar.insertBefore(dragged,(e.clientX-r.left)>r.width/2?over.nextSibling:over);
   });
-  applyTabOrder();
-})();
+}
+(function(){var ns=document.querySelectorAll("#ap .apsub");for(var i=0;i<ns.length;i++)_wireArrange(ns[i]);applyTabOrder();})();
 /* ===== CUSTOMER LIFELINE =====
    One search (order ID / phone / email / AWB / name) → the customer's whole
    story: every order and abandoned checkout, payment, shipment, address,

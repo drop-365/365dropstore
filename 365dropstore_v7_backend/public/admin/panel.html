@@ -6,28 +6,48 @@
 <div id="lf-modal" class="lf-modal" hidden onclick="if(event.target===this)lfCloseModal()"><div class="lf-mbox" role="dialog" aria-modal="true"><button class="lf-x" onclick="lfCloseModal()" aria-label="Close">✕</button><div id="lf-mbody"></div></div></div>
 <div class="apbar"><div class="apbar-t" role="heading" aria-level="2">365 DROP STORE — ADMIN</div>
 <form class="lf-gs" onsubmit="event.preventDefault();lfGlobalSearch(this.q.value)"><input name="q" type="search" placeholder="Search order ID, phone, email or AWB…" aria-label="Search customers"><button type="submit" aria-label="Search">🔎</button></form><button class="btn btn-g" onclick="admOut()" style="padding:8px 16px">Sign out</button></div>
-<div class="aptabs">
-  <button class="atab" onclick="apTab('lifeline')">🔎 Customer Lifeline</button>
-  <button class="atab act" onclick="apTab('products')">Products</button>
-  <button class="atab" onclick="apTab('lowstock')">Low Stock <span class="atab-n" id="ls-tabn"></span></button>
-  <button class="atab" onclick="apTab('dashboard')">Dashboard</button><button class="atab" onclick="apTab('pnl')">P&amp;L</button>
-  <button class="atab" onclick="apTab('sequence')">Sequence</button>
+<div class="apdoors" role="tablist" aria-label="Sections">
+  <button class="apdoor act" data-door="today" onclick="apDoor('today')">Today</button>
+  <button class="apdoor" data-door="orders" onclick="apDoor('orders')">Orders</button>
+  <button class="apdoor" data-door="money" onclick="apDoor('money')">Money</button>
+  <button class="apdoor" data-door="catalogue" onclick="apDoor('catalogue')">Catalogue</button>
+  <button class="apdoor" data-door="site" onclick="apDoor('site')">Site</button>
+  <button class="apdoor apdoor-gear" data-door="settings" onclick="apTab('settings')" title="Settings" aria-label="Settings">⚙</button>
+</div>
+<nav class="apsub aptabs" data-door="orders" style="display:none">
   <button class="atab" onclick="apTab('orders')">Orders</button>
+  <button class="atab" onclick="apTab('lifeline')">🔎 Customer Lifeline</button>
+</nav>
+<nav class="apsub aptabs" data-door="money" style="display:none">
+  <button class="atab" onclick="apTab('pnl')">P&amp;L</button>
+  <button class="atab" onclick="apTab('dashboard')">Analytics</button>
+  <button class="atab" onclick="apTab('payment')">Payments</button>
+</nav>
+<nav class="apsub aptabs" data-door="catalogue" style="display:none">
+  <button class="atab" onclick="apTab('products')">Products</button>
   <button class="atab" onclick="apTab('add')">Add / Edit</button>
-  <button class="atab" onclick="apTab('site')">Edit Site</button>
-  <button class="atab" onclick="apTab('banner')">Live Banner</button>
-  <button class="atab" onclick="apTab('vault')">Vault Content</button>
-  <button class="atab" onclick="apTab('wall')">Star Wall</button>
+  <button class="atab" onclick="apTab('lowstock')">Low Stock <span class="atab-n" id="ls-tabn"></span></button>
   <button class="atab" onclick="apTab('fits')">Fits Manager</button>
-  <button class="atab" onclick="apTab('reviews')">Reviews</button>
-  <button class="atab" onclick="apTab('stories')">Story Updates</button>
-  <button class="atab" onclick="apTab('instagrid')">Hero Grid</button>
+  <button class="atab" onclick="apTab('sequence')">Sequence</button>
+  <button class="atab" onclick="apTab('vault')">Vault Content</button>
+</nav>
+<nav class="apsub aptabs" data-door="site" style="display:none">
+  <button class="atab" onclick="apTab('site')">Edit Site</button>
   <button class="atab" onclick="apTab('faq')">FAQ</button>
   <button class="atab" onclick="apTab('sizeguide')">Size Guide</button>
-  <button class="atab" onclick="apTab('payment')">Payments</button>
-  <button class="atab" onclick="apTab('settings')">Settings</button>
-</div>
+  <button class="atab" onclick="apTab('banner')">Live Banner</button>
+  <button class="atab" onclick="apTab('instagrid')">Hero Grid</button>
+  <button class="atab" onclick="apTab('stories')">Story Updates</button>
+  <button class="atab" onclick="apTab('wall')">Star Wall</button>
+  <button class="atab" onclick="apTab('reviews')">Reviews</button>
+  <button class="atab atab-gearm" onclick="apTab('settings')">Settings</button>
+</nav>
 <div class="apbody">
+
+  <!-- ===== TODAY ===== -->
+  <div id="tab-today" class="apsec">
+    <div id="today-body"></div>
+  </div>
 
   <!-- ===== CUSTOMER LIFELINE ===== -->
   <div id="tab-lifeline" class="apsec lf" style="display:none">
@@ -56,7 +76,7 @@
   </div>
 
   <!-- products tab -->
-  <div id="tab-products" class="apsec">
+  <div id="tab-products" class="apsec" style="display:none">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <h3 style="margin:0">ALL PRODUCTS <span id="pcnt" style="color:var(--off);font-size:14px;font-weight:400"></span></h3>
       <div style="display:flex;gap:10px">
