@@ -1038,7 +1038,7 @@ async function cleanupProductStorage(){
     return;
   }
   m.style.color='#aaa';m.style.background='rgba(255,255,255,.04)';m.style.display='block';
-  let done=0;
+  let done=0,cleaned=0,failed=0;
   for(const p of needsCleanup){
     m.textContent=`Cleaning up ${p.name} (${done+1}/${needsCleanup.length})...`;
     try{
@@ -1049,11 +1049,16 @@ async function cleanupProductStorage(){
         products=products.map(x=>x.id===p.id?p:x);
         LS.set("ds_p",products);
       }
-    }catch(e){}
+      cleaned++;
+    }catch(e){ failed++; }
     done++;
   }
   renderGrid();rnStorageView();
-  m.textContent=`Done — cleaned up ${done} product(s). Storage usage updated above ✓`;
+  // done++ ran whether or not the product actually cleaned, so the old line
+  // reported every failure as a success. Report both.
+  m.textContent=failed
+    ? `Done — cleaned up ${cleaned} of ${done} product(s). ${failed} could not be cleaned; re-run to try those again.`
+    : `Done — cleaned up ${cleaned} product(s). Storage usage updated above ✓`;
   m.style.color='#4ade80';m.style.background='rgba(74,222,128,.08)';
 }
 function populateSgModelOptions(selected){
@@ -1697,18 +1702,31 @@ async function loadAbandonedCount(){
       body:JSON.stringify({password:_adminPw,action:"listAbandoned"})
     });
     const data=await res.json();
-    if(data.error||!data.orders)return;
-    abandonedOrders=data.orders;
     const cntEl=document.getElementById("ab-cnt");
+    /* This used to return silently on any failure, leaving the count blank or
+       stale. Unpaid checkouts are real money waiting to be chased, so "could
+       not load" must never look the same as "nothing to chase". */
+    if(data.error||!data.orders){
+      if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+      return;
+    }
+    abandonedOrders=data.orders;
     if(cntEl)cntEl.textContent=`(${_abGroups().filter(x=>x.state==="todo").length} to message)`;
     if(_abExpanded)renderAbandonedList();
-  }catch(e){}
+  }catch(e){
+    const cntEl=document.getElementById("ab-cnt");
+    if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+  }
 }
 function toggleAbandoned(){
   _abExpanded=!_abExpanded;
+  /* Both lookups were unguarded. A missing arrow threw before
+     renderAbandonedList() ran, so the section expanded empty and the click
+     looked dead - the same shape as the Save button that did nothing. */
   const listEl=document.getElementById("abandoned-list");
-  listEl.style.display=_abExpanded?"block":"none";
-  document.getElementById("ab-arrow").textContent=_abExpanded?"▴":"▾";
+  if(listEl)listEl.style.display=_abExpanded?"block":"none";
+  const arrow=document.getElementById("ab-arrow");
+  if(arrow)arrow.textContent=_abExpanded?"▴":"▾";
   if(_abExpanded)renderAbandonedList();
 }
 /* Open any customer straight in the Lifeline (from order cards, abandoned checkouts, look-up box) */
@@ -3813,32 +3831,79 @@ async function refreshProductsFromSupabase(){
     showToast("✓ Refreshed — "+products.length+" products from live.",true);
   }catch(e){showToast("⚠️ Refresh failed (network).",false);}
 }
-async function syncSoldFromOrders(){
-  const msg=document.getElementById("sync-sold-msg");
-  if(msg)msg.textContent="Loading orders from Supabase...";
-  // load fresh orders
-  const ok=await loadOrdersFromSupabase();
-  if(!ok&&!orders.length){if(msg)msg.textContent="No orders found.";return;}
-  // count items per product name (orders store name, not ID — match by name)
+/* How many of each product the orders account for, keyed by product NAME.
+   Orders store the name as it was at the time, not the product id, so this is
+   the only key available — see the rename caveat in syncSoldFromOrders.
+   Kept separate from the screen so the counting rule can be checked on its own. */
+function soldCountsFromOrders(list){
   const counts={};
-  orders.forEach(o=>{
-    if(o.status==="cancelled")return;// skip cancelled
-    (o.items||[]).forEach(item=>{
-      const name=(item.name||"").trim();
+  (list||[]).forEach(o=>{
+    if(!o||o.status==="cancelled")return;          // a cancelled order sold nothing
+    ((o&&o.items)||[]).forEach(item=>{
+      const name=String((item&&item.name)||"").trim();
       if(!name)return;
-      counts[name]=(counts[name]||0)+(item.qty||1);
+      counts[name]=(counts[name]||0)+(Number(item&&item.qty)||1);
     });
   });
-  // match to products and update soldCount
-  let updated=0;
+  return counts;
+}
+
+/* Rewrites the "X sold" figure on every product from the order history.
+
+   That figure is shown to customers, so this asks first and then pushes each
+   change live itself. It used to leave everything in this browser only and
+   tell him to re-save all 88 products by hand, which meant the storefront kept
+   the old numbers and nothing said so.
+
+   A product is matched by name. If a product was renamed after its orders were
+   placed, those orders no longer match it, so its figure is left exactly as it
+   is rather than reset to zero - and the count of such products is reported,
+   because a silent "nothing matched" is indistinguishable from "nothing sold". */
+async function syncSoldFromOrders(){
+  const msg=document.getElementById("sync-sold-msg");
+  const say=t=>{if(msg)msg.textContent=t;};
+  if(!confirm("Rewrite the \u201cX sold\u201d figure on every product from the order history?\n\nThat figure is shown to customers. Products with no order under their current name are left alone, not zeroed."))return;
+
+  say("Loading orders\u2026");
+  const loaded=await loadOrdersFromSupabase();
+  if(!loaded&&!orders.length){say("Could not load orders \u2014 nothing was changed.");return;}
+
+  const counts=soldCountsFromOrders(orders);
+  const changed=[];let matched=0,already=0,noMatch=0;
   products.forEach(p=>{
-    const c=counts[p.name]||0;
-    if(c>0){p.soldCount=c;updated++;}
+    const c=counts[String(p.name||"").trim()];
+    if(c===undefined){noMatch++;return;}            // no order under this name
+    matched++;
+    if(Number(p.soldCount||0)===c){already++;return;}
+    p.soldCount=c;changed.push(p);
   });
   LS.set("ds_p",products);
-  ldProds();renderGrid();
-  if(msg)msg.textContent=`✓ Updated ${updated} products from ${orders.length} orders. Highest: ${Math.max(...Object.values(counts))} units. Save each product to sync to Supabase.`;
-  showToast(`Sold counts synced from ${orders.length} orders`,true);
+  if(typeof ldProds==="function")ldProds();
+  if(typeof renderGrid==="function")renderGrid();
+  if(typeof apSts==="function")apSts();
+
+  const nm=n=>`${n} product${n===1?"":"s"} ${n===1?"has":"have"} no order under its current name`;
+  if(!changed.length){
+    say(matched
+      ? `Nothing to change \u2014 all ${matched} matched product${matched===1?"":"s"} already had the right figure`+
+        (noMatch?`, and ${nm(noMatch)}.`:".")
+      : `No product matched an order by name, so nothing was changed`+
+        (noMatch?` \u2014 ${nm(noMatch)}.`:"."));
+    showToast("Sold counts already match the orders",true);
+    return;
+  }
+
+  say(`Updating ${changed.length} product(s) live\u2026`);
+  let pushed=0;
+  for(const p of changed){ await syncProductMeta(p); pushed++; say(`Updating live\u2026 ${pushed} of ${changed.length}`); }
+
+  const vals=Object.values(counts);
+  // Math.max() with no arguments is -Infinity, which this line used to print.
+  const peak=vals.length?Math.max.apply(null,vals):0;
+  say(`\u2713 Updated ${changed.length} product${changed.length===1?"":"s"} from ${orders.length} order${orders.length===1?"":"s"} and pushed them live. `+
+      `${already} already matched. Best seller: ${peak} unit${peak===1?"":"s"}.`+
+      (noMatch?` ${nm(noMatch)}, so ${noMatch===1?"it was":"they were"} left as ${noMatch===1?"it is":"they are"}.`:""));
+  showToast(`Sold counts synced on ${changed.length} product${changed.length===1?"":"s"}`,true);
 }
 // Storefront boot code that also touched admin elements ran before this panel was
 // on the page: the product form's Fit dropdown and the palette's .btn-w colours.
@@ -4374,7 +4439,9 @@ function renderCostGrid(){
         '<td class="pl-num">'+plN(x.units_sold)+'</td>'+
         '<td class="pl-num">'+(x.current_cost==null?'<span style="color:var(--pl-mid)">—</span>':plR(x.current_cost))+'</td>'+
         '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-cost-i" '+
-          'placeholder="'+(x.current_cost==null?"—":x.current_cost)+'" oninput="plCostMargin(this)"></td>'+
+          'value="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'data-was="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'placeholder="—" oninput="plCostMargin(this)"></td>'+
         '<td class="pl-num pl-cost-m"'+_plMarginCell(sp,x.current_cost)+'</td></tr>';
     }).join("")+'</tbody>';
   plCostStatus();
@@ -4411,16 +4478,28 @@ function plCostMargin(inp){
   cell.style.color = m<=0 ? "var(--pl-cost)" : "var(--pl-ink)";
   plCostStatus();
 }
-function plCostStatus(){
-  const n=[...document.querySelectorAll(".pl-cost-i")].filter(i=>String(i.value).trim()!=="").length;
-  const s=document.getElementById("pl-cost-status");
-  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Blank rows stay untouched.";
+/* A box now carries the saved buying price as its value, so "not blank" no
+   longer means "he changed it". Count only boxes that differ from what the
+   backend holds, or the line would claim all 88 products are ready to save
+   every time the tab opens. */
+function plCostChanged(i){
+  if(!i)return false;
+  const v=String(i.value).trim();
+  return v!=="" && v!==String(i.dataset.was||"").trim();
 }
+function plCostStatus(){
+  const n=[...document.querySelectorAll(".pl-cost-i")].filter(plCostChanged).length;
+  const s=document.getElementById("pl-cost-status");
+  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Unchanged rows stay untouched.";
+}
+/* Every box used to start blank, so "the first non-blank one" was always the
+   figure he had just typed. Now a box starts with the saved price in it, so
+   take the first box he actually CHANGED and copy that into the rest. */
 function plFillDown(){
   const ins=[...document.querySelectorAll(".pl-cost-i")];
-  const first=ins.find(i=>String(i.value).trim()!=="");
+  const first=ins.find(plCostChanged)||ins.find(i=>String(i.value).trim()!=="");
   if(!first){showToast("Type a buying price in the first row, then copy it down",false);return;}
-  ins.forEach(i=>{if(String(i.value).trim()===""){i.value=first.value;plCostMargin(i);}});
+  ins.forEach(i=>{if(i!==first){i.value=first.value;plCostMargin(i);}});
   plCostStatus();
 }
 async function saveCostGrid(){
@@ -4431,10 +4510,11 @@ async function saveCostGrid(){
   const rows=[];
   document.querySelectorAll("#pl-cost-grid tbody tr").forEach(tr=>{
     const i=tr.querySelector(".pl-cost-i"); if(!i)return;
-    const v=String(i.value).trim(); if(v==="")return;
+    if(!plCostChanged(i))return;              // unchanged rows are not rewritten
+    const v=String(i.value).trim();
     rows.push({product_id:tr.dataset.pid,unit_cost:v,effective_from:from,supplier:supplier,batch_ref:batch});
   });
-  if(!rows.length){showToast("Nothing to save — every buying price is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — no buying price was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveProductCosts",{rows:rows});
@@ -4479,6 +4559,26 @@ function plBulkFill(){
   showToast("Filled "+n+" row(s). Nothing is saved until you press Save delivery charges.");
 }
 
+/* One box in the delivery-charges grid.
+
+   It used to render a saved figure as the PLACEHOLDER. After a save the grid
+   is rebuilt from the backend, so every box he had just filled came back
+   empty with the figure in grey hint text — indistinguishable from the "—" of
+   an order with no charge entered. That is why the entries looked like they
+   disappeared the moment he pressed Save. The figures were saved correctly
+   every time; they just stopped being visible.
+
+   A stored figure is now the box's VALUE, so a filled row reads as filled.
+   data-was carries what the backend holds, and the save only sends a box whose
+   value differs from it, so pressing Save twice does not rewrite every row. */
+function plShipIn(cls,stored){
+  const has=(stored!==null&&stored!==undefined&&stored!=="");
+  const v=has?plEsc(stored):"";
+  return '<input type="text" inputmode="decimal" class="pl-in '+cls+'"'+
+    ' value="'+v+'" data-was="'+v+'" placeholder="—"'+
+    ' oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==(this.dataset.was||\'\'))">';
+}
+
 function renderShipGrid(){
   const el=document.getElementById("pl-ship-grid");
   if(!_pnlShip){el.innerHTML='<tbody><tr><td class="pl-empty">Loading orders…</td></tr></tbody>';return;}
@@ -4486,7 +4586,16 @@ function renderShipGrid(){
   if(_pnlShipFilter==="shipped")r=r.filter(x=>x.was_shipped);
   else if(_pnlShipFilter==="missing")r=r.filter(x=>x.was_shipped&&(x.shipping_cost===null||x.shipping_cost===undefined));
   r=r.slice(0,400);
-  if(!r.length){el.innerHTML='<tbody><tr><td class="pl-empty">Nothing matches that filter.</td></tr></tbody>';return;}
+  if(!r.length){
+    /* "Missing a cost" empties as soon as the last blank one is filled. Saying
+       "nothing matches" there reads like the entries were lost, which is what
+       it looked like after a save. Say what actually happened instead. */
+    const msg=(_pnlShipFilter==="missing")
+      ? 'Every shipped order now has a delivery charge. Press "Shipped only" to see them.'
+      : 'Nothing matches that filter.';
+    el.innerHTML='<tbody><tr><td class="pl-empty">'+msg+'</td></tr></tbody>';
+    const s0=document.getElementById("pl-ship-status"); if(s0)s0.textContent="";
+    return;}
   el.innerHTML='<thead><tr><th>Order</th><th>Date</th><th>Zone</th><th>Courier</th>'+
     '<th class="pl-num">Order value</th><th class="pl-num">Courier charged you ₹</th>'+
     '<th class="pl-num">COD remittance ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
@@ -4494,18 +4603,15 @@ function renderShipGrid(){
       '<td style="font-family:var(--pl-mono);font-size:11.5px">'+plEsc(x.order_id)+'</td>'+
       '<td>'+plEsc(x.order_date)+'</td>'+
       '<td>'+(x.is_ncr?'NCR':'Rest')+'</td>'+
-      '<td><select class="pl-sel pl-ship-c"><option value="">—</option>'+
+      '<td><select class="pl-sel pl-ship-c" data-was="'+plEsc(x.courier||"")+'"><option value="">—</option>'+
         ["Delhivery","Blue Dart","Other"].map(c=>'<option'+(x.courier===c?' selected':'')+'>'+c+'</option>').join("")+
         '</select></td>'+
       '<td class="pl-num">'+plR(x.gmv)+'</td>'+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-s" placeholder="'+
-        (x.shipping_cost==null?"—":x.shipping_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      '<td class="pl-num">'+plShipIn("pl-ship-s",x.shipping_cost)+'</td>'+
       (plIsPrepaid(x)
         ? '<td class="pl-num"><span class="pl-na-cell" title="Prepaid order — the courier collects no cash, so there is no remittance fee">n/a · prepaid</span></td>'
-        : '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
-          (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>')+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-p" placeholder="'+
-        (x.packaging_cost==null?"—":x.packaging_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td></tr>').join("")+
+        : '<td class="pl-num">'+plShipIn("pl-ship-f",x.cod_remit_fee)+'</td>')+
+      '<td class="pl-num">'+plShipIn("pl-ship-p",x.packaging_cost)+'</td></tr>').join("")+
     '</tbody>';
   const s=document.getElementById("pl-ship-status");
   if(s)s.textContent=r.length+" order(s) shown. Blank boxes are left untouched.";
@@ -4523,13 +4629,18 @@ async function saveShipGrid(){
     // on it at all. Reading .value off that missing cell threw, which killed the
     // whole click: the Save button looked dead whenever a prepaid order was in
     // the list. Every cell is optional here, exactly as the bulk fill treats them.
-    if(s&&String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
-    if(f&&String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
-    if(p&&String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
-    if(c&&c.value){row.courier=c.value;any=true;}
+    // A box now carries the stored figure as its value, so "not blank" no longer
+    // means "he changed it". Send only what differs from what the backend holds.
+    const chg=el=>{if(!el)return null;const v=String(el.value).trim();
+      return (v!==""&&v!==String(el.dataset.was||"").trim())?v:null;};
+    const vs=chg(s),vf=chg(f),vp=chg(p);
+    if(vs!==null){row.shipping_cost=vs;any=true;}
+    if(vf!==null){row.cod_remit_fee=vf;any=true;}
+    if(vp!==null){row.packaging_cost=vp;any=true;}
+    if(c&&c.value&&c.value!==String(c.dataset.was||"")){row.courier=c.value;any=true;}
     if(any)rows.push(row);
   });
-  if(!rows.length){showToast("Nothing to save — every box is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — nothing was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveOrderCosts",{rows:rows});

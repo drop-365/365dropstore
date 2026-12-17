@@ -90,11 +90,13 @@
   <div id="tab-products" class="apsec" style="display:none">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <h3 style="margin:0">ALL PRODUCTS <span id="pcnt" style="color:var(--off);font-size:14px;font-weight:400"></span></h3>
-      <div style="display:flex;gap:10px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-g" onclick="refreshProductsFromSupabase()">↻ Refresh from live</button>
+        <button class="btn btn-g" onclick="syncSoldFromOrders()" title="Rewrite the &quot;X sold&quot; figure on every product from the order history, and push it live">↻ Sold counts from orders</button>
         <button class="btn btn-w" onclick="resetF();apTab('add')">+ Add New Product</button>
       </div>
     </div>
+    <p id="sync-sold-msg" style="color:var(--off);font-size:12px;margin:8px 0 0"></p>
     <div class="apstats" id="apstats"></div>
     <div style="overflow-x:auto"><table class="ptbl pt-clean"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th class="pt-act-h">Actions</th></tr></thead><tbody id="ptbd"></tbody></table></div>
   </div>
