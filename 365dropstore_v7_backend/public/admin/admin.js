@@ -3831,32 +3831,79 @@ async function refreshProductsFromSupabase(){
     showToast("✓ Refreshed — "+products.length+" products from live.",true);
   }catch(e){showToast("⚠️ Refresh failed (network).",false);}
 }
-async function syncSoldFromOrders(){
-  const msg=document.getElementById("sync-sold-msg");
-  if(msg)msg.textContent="Loading orders from Supabase...";
-  // load fresh orders
-  const ok=await loadOrdersFromSupabase();
-  if(!ok&&!orders.length){if(msg)msg.textContent="No orders found.";return;}
-  // count items per product name (orders store name, not ID — match by name)
+/* How many of each product the orders account for, keyed by product NAME.
+   Orders store the name as it was at the time, not the product id, so this is
+   the only key available — see the rename caveat in syncSoldFromOrders.
+   Kept separate from the screen so the counting rule can be checked on its own. */
+function soldCountsFromOrders(list){
   const counts={};
-  orders.forEach(o=>{
-    if(o.status==="cancelled")return;// skip cancelled
-    (o.items||[]).forEach(item=>{
-      const name=(item.name||"").trim();
+  (list||[]).forEach(o=>{
+    if(!o||o.status==="cancelled")return;          // a cancelled order sold nothing
+    ((o&&o.items)||[]).forEach(item=>{
+      const name=String((item&&item.name)||"").trim();
       if(!name)return;
-      counts[name]=(counts[name]||0)+(item.qty||1);
+      counts[name]=(counts[name]||0)+(Number(item&&item.qty)||1);
     });
   });
-  // match to products and update soldCount
-  let updated=0;
+  return counts;
+}
+
+/* Rewrites the "X sold" figure on every product from the order history.
+
+   That figure is shown to customers, so this asks first and then pushes each
+   change live itself. It used to leave everything in this browser only and
+   tell him to re-save all 88 products by hand, which meant the storefront kept
+   the old numbers and nothing said so.
+
+   A product is matched by name. If a product was renamed after its orders were
+   placed, those orders no longer match it, so its figure is left exactly as it
+   is rather than reset to zero - and the count of such products is reported,
+   because a silent "nothing matched" is indistinguishable from "nothing sold". */
+async function syncSoldFromOrders(){
+  const msg=document.getElementById("sync-sold-msg");
+  const say=t=>{if(msg)msg.textContent=t;};
+  if(!confirm("Rewrite the \u201cX sold\u201d figure on every product from the order history?\n\nThat figure is shown to customers. Products with no order under their current name are left alone, not zeroed."))return;
+
+  say("Loading orders\u2026");
+  const loaded=await loadOrdersFromSupabase();
+  if(!loaded&&!orders.length){say("Could not load orders \u2014 nothing was changed.");return;}
+
+  const counts=soldCountsFromOrders(orders);
+  const changed=[];let matched=0,already=0,noMatch=0;
   products.forEach(p=>{
-    const c=counts[p.name]||0;
-    if(c>0){p.soldCount=c;updated++;}
+    const c=counts[String(p.name||"").trim()];
+    if(c===undefined){noMatch++;return;}            // no order under this name
+    matched++;
+    if(Number(p.soldCount||0)===c){already++;return;}
+    p.soldCount=c;changed.push(p);
   });
   LS.set("ds_p",products);
-  ldProds();renderGrid();
-  if(msg)msg.textContent=`✓ Updated ${updated} products from ${orders.length} orders. Highest: ${Math.max(...Object.values(counts))} units. Save each product to sync to Supabase.`;
-  showToast(`Sold counts synced from ${orders.length} orders`,true);
+  if(typeof ldProds==="function")ldProds();
+  if(typeof renderGrid==="function")renderGrid();
+  if(typeof apSts==="function")apSts();
+
+  const nm=n=>`${n} product${n===1?"":"s"} ${n===1?"has":"have"} no order under its current name`;
+  if(!changed.length){
+    say(matched
+      ? `Nothing to change \u2014 all ${matched} matched product${matched===1?"":"s"} already had the right figure`+
+        (noMatch?`, and ${nm(noMatch)}.`:".")
+      : `No product matched an order by name, so nothing was changed`+
+        (noMatch?` \u2014 ${nm(noMatch)}.`:"."));
+    showToast("Sold counts already match the orders",true);
+    return;
+  }
+
+  say(`Updating ${changed.length} product(s) live\u2026`);
+  let pushed=0;
+  for(const p of changed){ await syncProductMeta(p); pushed++; say(`Updating live\u2026 ${pushed} of ${changed.length}`); }
+
+  const vals=Object.values(counts);
+  // Math.max() with no arguments is -Infinity, which this line used to print.
+  const peak=vals.length?Math.max.apply(null,vals):0;
+  say(`\u2713 Updated ${changed.length} product${changed.length===1?"":"s"} from ${orders.length} order${orders.length===1?"":"s"} and pushed them live. `+
+      `${already} already matched. Best seller: ${peak} unit${peak===1?"":"s"}.`+
+      (noMatch?` ${nm(noMatch)}, so ${noMatch===1?"it was":"they were"} left as ${noMatch===1?"it is":"they are"}.`:""));
+  showToast(`Sold counts synced on ${changed.length} product${changed.length===1?"":"s"}`,true);
 }
 // Storefront boot code that also touched admin elements ran before this panel was
 // on the page: the product form's Fit dropdown and the palette's .btn-w colours.
