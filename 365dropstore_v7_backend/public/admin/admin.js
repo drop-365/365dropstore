@@ -1038,7 +1038,7 @@ async function cleanupProductStorage(){
     return;
   }
   m.style.color='#aaa';m.style.background='rgba(255,255,255,.04)';m.style.display='block';
-  let done=0;
+  let done=0,cleaned=0,failed=0;
   for(const p of needsCleanup){
     m.textContent=`Cleaning up ${p.name} (${done+1}/${needsCleanup.length})...`;
     try{
@@ -1049,11 +1049,16 @@ async function cleanupProductStorage(){
         products=products.map(x=>x.id===p.id?p:x);
         LS.set("ds_p",products);
       }
-    }catch(e){}
+      cleaned++;
+    }catch(e){ failed++; }
     done++;
   }
   renderGrid();rnStorageView();
-  m.textContent=`Done — cleaned up ${done} product(s). Storage usage updated above ✓`;
+  // done++ ran whether or not the product actually cleaned, so the old line
+  // reported every failure as a success. Report both.
+  m.textContent=failed
+    ? `Done — cleaned up ${cleaned} of ${done} product(s). ${failed} could not be cleaned; re-run to try those again.`
+    : `Done — cleaned up ${cleaned} product(s). Storage usage updated above ✓`;
   m.style.color='#4ade80';m.style.background='rgba(74,222,128,.08)';
 }
 function populateSgModelOptions(selected){
@@ -1697,18 +1702,31 @@ async function loadAbandonedCount(){
       body:JSON.stringify({password:_adminPw,action:"listAbandoned"})
     });
     const data=await res.json();
-    if(data.error||!data.orders)return;
-    abandonedOrders=data.orders;
     const cntEl=document.getElementById("ab-cnt");
+    /* This used to return silently on any failure, leaving the count blank or
+       stale. Unpaid checkouts are real money waiting to be chased, so "could
+       not load" must never look the same as "nothing to chase". */
+    if(data.error||!data.orders){
+      if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+      return;
+    }
+    abandonedOrders=data.orders;
     if(cntEl)cntEl.textContent=`(${_abGroups().filter(x=>x.state==="todo").length} to message)`;
     if(_abExpanded)renderAbandonedList();
-  }catch(e){}
+  }catch(e){
+    const cntEl=document.getElementById("ab-cnt");
+    if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+  }
 }
 function toggleAbandoned(){
   _abExpanded=!_abExpanded;
+  /* Both lookups were unguarded. A missing arrow threw before
+     renderAbandonedList() ran, so the section expanded empty and the click
+     looked dead - the same shape as the Save button that did nothing. */
   const listEl=document.getElementById("abandoned-list");
-  listEl.style.display=_abExpanded?"block":"none";
-  document.getElementById("ab-arrow").textContent=_abExpanded?"▴":"▾";
+  if(listEl)listEl.style.display=_abExpanded?"block":"none";
+  const arrow=document.getElementById("ab-arrow");
+  if(arrow)arrow.textContent=_abExpanded?"▴":"▾";
   if(_abExpanded)renderAbandonedList();
 }
 /* Open any customer straight in the Lifeline (from order cards, abandoned checkouts, look-up box) */
@@ -4374,7 +4392,9 @@ function renderCostGrid(){
         '<td class="pl-num">'+plN(x.units_sold)+'</td>'+
         '<td class="pl-num">'+(x.current_cost==null?'<span style="color:var(--pl-mid)">—</span>':plR(x.current_cost))+'</td>'+
         '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-cost-i" '+
-          'placeholder="'+(x.current_cost==null?"—":x.current_cost)+'" oninput="plCostMargin(this)"></td>'+
+          'value="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'data-was="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'placeholder="—" oninput="plCostMargin(this)"></td>'+
         '<td class="pl-num pl-cost-m"'+_plMarginCell(sp,x.current_cost)+'</td></tr>';
     }).join("")+'</tbody>';
   plCostStatus();
@@ -4411,16 +4431,28 @@ function plCostMargin(inp){
   cell.style.color = m<=0 ? "var(--pl-cost)" : "var(--pl-ink)";
   plCostStatus();
 }
-function plCostStatus(){
-  const n=[...document.querySelectorAll(".pl-cost-i")].filter(i=>String(i.value).trim()!=="").length;
-  const s=document.getElementById("pl-cost-status");
-  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Blank rows stay untouched.";
+/* A box now carries the saved buying price as its value, so "not blank" no
+   longer means "he changed it". Count only boxes that differ from what the
+   backend holds, or the line would claim all 88 products are ready to save
+   every time the tab opens. */
+function plCostChanged(i){
+  if(!i)return false;
+  const v=String(i.value).trim();
+  return v!=="" && v!==String(i.dataset.was||"").trim();
 }
+function plCostStatus(){
+  const n=[...document.querySelectorAll(".pl-cost-i")].filter(plCostChanged).length;
+  const s=document.getElementById("pl-cost-status");
+  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Unchanged rows stay untouched.";
+}
+/* Every box used to start blank, so "the first non-blank one" was always the
+   figure he had just typed. Now a box starts with the saved price in it, so
+   take the first box he actually CHANGED and copy that into the rest. */
 function plFillDown(){
   const ins=[...document.querySelectorAll(".pl-cost-i")];
-  const first=ins.find(i=>String(i.value).trim()!=="");
+  const first=ins.find(plCostChanged)||ins.find(i=>String(i.value).trim()!=="");
   if(!first){showToast("Type a buying price in the first row, then copy it down",false);return;}
-  ins.forEach(i=>{if(String(i.value).trim()===""){i.value=first.value;plCostMargin(i);}});
+  ins.forEach(i=>{if(i!==first){i.value=first.value;plCostMargin(i);}});
   plCostStatus();
 }
 async function saveCostGrid(){
@@ -4431,10 +4463,11 @@ async function saveCostGrid(){
   const rows=[];
   document.querySelectorAll("#pl-cost-grid tbody tr").forEach(tr=>{
     const i=tr.querySelector(".pl-cost-i"); if(!i)return;
-    const v=String(i.value).trim(); if(v==="")return;
+    if(!plCostChanged(i))return;              // unchanged rows are not rewritten
+    const v=String(i.value).trim();
     rows.push({product_id:tr.dataset.pid,unit_cost:v,effective_from:from,supplier:supplier,batch_ref:batch});
   });
-  if(!rows.length){showToast("Nothing to save — every buying price is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — no buying price was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveProductCosts",{rows:rows});
