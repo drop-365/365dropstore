@@ -4479,6 +4479,26 @@ function plBulkFill(){
   showToast("Filled "+n+" row(s). Nothing is saved until you press Save delivery charges.");
 }
 
+/* One box in the delivery-charges grid.
+
+   It used to render a saved figure as the PLACEHOLDER. After a save the grid
+   is rebuilt from the backend, so every box he had just filled came back
+   empty with the figure in grey hint text — indistinguishable from the "—" of
+   an order with no charge entered. That is why the entries looked like they
+   disappeared the moment he pressed Save. The figures were saved correctly
+   every time; they just stopped being visible.
+
+   A stored figure is now the box's VALUE, so a filled row reads as filled.
+   data-was carries what the backend holds, and the save only sends a box whose
+   value differs from it, so pressing Save twice does not rewrite every row. */
+function plShipIn(cls,stored){
+  const has=(stored!==null&&stored!==undefined&&stored!=="");
+  const v=has?plEsc(stored):"";
+  return '<input type="text" inputmode="decimal" class="pl-in '+cls+'"'+
+    ' value="'+v+'" data-was="'+v+'" placeholder="—"'+
+    ' oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==(this.dataset.was||\'\'))">';
+}
+
 function renderShipGrid(){
   const el=document.getElementById("pl-ship-grid");
   if(!_pnlShip){el.innerHTML='<tbody><tr><td class="pl-empty">Loading orders…</td></tr></tbody>';return;}
@@ -4486,7 +4506,16 @@ function renderShipGrid(){
   if(_pnlShipFilter==="shipped")r=r.filter(x=>x.was_shipped);
   else if(_pnlShipFilter==="missing")r=r.filter(x=>x.was_shipped&&(x.shipping_cost===null||x.shipping_cost===undefined));
   r=r.slice(0,400);
-  if(!r.length){el.innerHTML='<tbody><tr><td class="pl-empty">Nothing matches that filter.</td></tr></tbody>';return;}
+  if(!r.length){
+    /* "Missing a cost" empties as soon as the last blank one is filled. Saying
+       "nothing matches" there reads like the entries were lost, which is what
+       it looked like after a save. Say what actually happened instead. */
+    const msg=(_pnlShipFilter==="missing")
+      ? 'Every shipped order now has a delivery charge. Press "Shipped only" to see them.'
+      : 'Nothing matches that filter.';
+    el.innerHTML='<tbody><tr><td class="pl-empty">'+msg+'</td></tr></tbody>';
+    const s0=document.getElementById("pl-ship-status"); if(s0)s0.textContent="";
+    return;}
   el.innerHTML='<thead><tr><th>Order</th><th>Date</th><th>Zone</th><th>Courier</th>'+
     '<th class="pl-num">Order value</th><th class="pl-num">Courier charged you ₹</th>'+
     '<th class="pl-num">COD remittance ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
@@ -4494,18 +4523,15 @@ function renderShipGrid(){
       '<td style="font-family:var(--pl-mono);font-size:11.5px">'+plEsc(x.order_id)+'</td>'+
       '<td>'+plEsc(x.order_date)+'</td>'+
       '<td>'+(x.is_ncr?'NCR':'Rest')+'</td>'+
-      '<td><select class="pl-sel pl-ship-c"><option value="">—</option>'+
+      '<td><select class="pl-sel pl-ship-c" data-was="'+plEsc(x.courier||"")+'"><option value="">—</option>'+
         ["Delhivery","Blue Dart","Other"].map(c=>'<option'+(x.courier===c?' selected':'')+'>'+c+'</option>').join("")+
         '</select></td>'+
       '<td class="pl-num">'+plR(x.gmv)+'</td>'+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-s" placeholder="'+
-        (x.shipping_cost==null?"—":x.shipping_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      '<td class="pl-num">'+plShipIn("pl-ship-s",x.shipping_cost)+'</td>'+
       (plIsPrepaid(x)
         ? '<td class="pl-num"><span class="pl-na-cell" title="Prepaid order — the courier collects no cash, so there is no remittance fee">n/a · prepaid</span></td>'
-        : '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
-          (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>')+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-p" placeholder="'+
-        (x.packaging_cost==null?"—":x.packaging_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td></tr>').join("")+
+        : '<td class="pl-num">'+plShipIn("pl-ship-f",x.cod_remit_fee)+'</td>')+
+      '<td class="pl-num">'+plShipIn("pl-ship-p",x.packaging_cost)+'</td></tr>').join("")+
     '</tbody>';
   const s=document.getElementById("pl-ship-status");
   if(s)s.textContent=r.length+" order(s) shown. Blank boxes are left untouched.";
@@ -4523,13 +4549,18 @@ async function saveShipGrid(){
     // on it at all. Reading .value off that missing cell threw, which killed the
     // whole click: the Save button looked dead whenever a prepaid order was in
     // the list. Every cell is optional here, exactly as the bulk fill treats them.
-    if(s&&String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
-    if(f&&String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
-    if(p&&String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
-    if(c&&c.value){row.courier=c.value;any=true;}
+    // A box now carries the stored figure as its value, so "not blank" no longer
+    // means "he changed it". Send only what differs from what the backend holds.
+    const chg=el=>{if(!el)return null;const v=String(el.value).trim();
+      return (v!==""&&v!==String(el.dataset.was||"").trim())?v:null;};
+    const vs=chg(s),vf=chg(f),vp=chg(p);
+    if(vs!==null){row.shipping_cost=vs;any=true;}
+    if(vf!==null){row.cod_remit_fee=vf;any=true;}
+    if(vp!==null){row.packaging_cost=vp;any=true;}
+    if(c&&c.value&&c.value!==String(c.dataset.was||"")){row.courier=c.value;any=true;}
     if(any)rows.push(row);
   });
-  if(!rows.length){showToast("Nothing to save — every box is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — nothing was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveOrderCosts",{rows:rows});
