@@ -1038,7 +1038,7 @@ async function cleanupProductStorage(){
     return;
   }
   m.style.color='#aaa';m.style.background='rgba(255,255,255,.04)';m.style.display='block';
-  let done=0;
+  let done=0,cleaned=0,failed=0;
   for(const p of needsCleanup){
     m.textContent=`Cleaning up ${p.name} (${done+1}/${needsCleanup.length})...`;
     try{
@@ -1049,11 +1049,16 @@ async function cleanupProductStorage(){
         products=products.map(x=>x.id===p.id?p:x);
         LS.set("ds_p",products);
       }
-    }catch(e){}
+      cleaned++;
+    }catch(e){ failed++; }
     done++;
   }
   renderGrid();rnStorageView();
-  m.textContent=`Done — cleaned up ${done} product(s). Storage usage updated above ✓`;
+  // done++ ran whether or not the product actually cleaned, so the old line
+  // reported every failure as a success. Report both.
+  m.textContent=failed
+    ? `Done — cleaned up ${cleaned} of ${done} product(s). ${failed} could not be cleaned; re-run to try those again.`
+    : `Done — cleaned up ${cleaned} product(s). Storage usage updated above ✓`;
   m.style.color='#4ade80';m.style.background='rgba(74,222,128,.08)';
 }
 function populateSgModelOptions(selected){
@@ -1679,6 +1684,7 @@ async function loadOrdersFromSupabase(){
       trackingId:o.tracking_id||"",
       courierPartner:o.courier_partner||"",
       courierOrderId:o.courier_order_id||"",
+      paymentId:o.payment_id||"",   // shown on the invoice
       email:o.email||"",
       channel:o.channel
     }));
@@ -1697,18 +1703,31 @@ async function loadAbandonedCount(){
       body:JSON.stringify({password:_adminPw,action:"listAbandoned"})
     });
     const data=await res.json();
-    if(data.error||!data.orders)return;
-    abandonedOrders=data.orders;
     const cntEl=document.getElementById("ab-cnt");
+    /* This used to return silently on any failure, leaving the count blank or
+       stale. Unpaid checkouts are real money waiting to be chased, so "could
+       not load" must never look the same as "nothing to chase". */
+    if(data.error||!data.orders){
+      if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+      return;
+    }
+    abandonedOrders=data.orders;
     if(cntEl)cntEl.textContent=`(${_abGroups().filter(x=>x.state==="todo").length} to message)`;
     if(_abExpanded)renderAbandonedList();
-  }catch(e){}
+  }catch(e){
+    const cntEl=document.getElementById("ab-cnt");
+    if(cntEl)cntEl.textContent="(could not load — tap to retry)";
+  }
 }
 function toggleAbandoned(){
   _abExpanded=!_abExpanded;
+  /* Both lookups were unguarded. A missing arrow threw before
+     renderAbandonedList() ran, so the section expanded empty and the click
+     looked dead - the same shape as the Save button that did nothing. */
   const listEl=document.getElementById("abandoned-list");
-  listEl.style.display=_abExpanded?"block":"none";
-  document.getElementById("ab-arrow").textContent=_abExpanded?"▴":"▾";
+  if(listEl)listEl.style.display=_abExpanded?"block":"none";
+  const arrow=document.getElementById("ab-arrow");
+  if(arrow)arrow.textContent=_abExpanded?"▴":"▾";
   if(_abExpanded)renderAbandonedList();
 }
 /* Open any customer straight in the Lifeline (from order cards, abandoned checkouts, look-up box) */
@@ -2334,7 +2353,7 @@ function renderDashboard(){
   if(prodEl){
     const rows=Object.keys(byProd).sort((a,b)=>byProd[b].units-byProd[a].units).slice(0,10);
     prodEl.innerHTML=rows.length?rows.map((name,i)=>`<div class="sfd-row">
-      <span><span class="off" style="margin-right:8px">${String(i+1).padStart(2,"0")}</span>${name}</span>
+      <span><span class="off" style="margin-right:8px">${String(i+1).padStart(2,"0")}</span>${_dspEsc(name)}</span>
       <span><b>${byProd[name].units}</b> <span class="off">units</span> &middot; ${inr(byProd[name].rev)}</span></div>`).join("")
       :'<p style="color:#8A8683;font-size:12.5px">No sales in this range.</p>';
   }
@@ -2418,6 +2437,106 @@ function _filteredOrders(){
     return true;
   });
 }
+/* ── Invoices ───────────────────────────────────────────────────────────
+   One printable invoice per order, built only from the order as it is
+   recorded here. There is deliberately no blank invoice to type into: an
+   invoice that matches an order, a payment and the stock that left is the
+   proof Razorpay asks for, and one that matches nothing is worse than none.
+
+   Number: "INV-" + the order id, so it is unique, never reused, and the same
+   every time it is printed. Date: the day the order was recorded, in IST.
+   Nothing in admin can change either. No GST lines: the founder has chosen
+   not to show GST on the site or on invoices. */
+const INV_SELLER={name:"365 Drop Store",street:"E-42/2A Subhash Vihar",city:"Delhi 110053",
+  phone:"+91 99909 05969",web:"365dropstore.com"};   // as the site's structured data publishes it
+const INV_CH={website:"Ordered online",whatsapp:"Ordered on WhatsApp",instagram:"Ordered on Instagram",walkin:"Bought in store"};
+function invoiceNumber(o){return "INV-"+String((o&&o.orderId)||"");}
+function invoiceAllowed(o){return !!o&&!["cancelled","failed"].includes(o.status);}
+function invoiceDate(ms){
+  // placed_at is stored in UTC; an order at 1 a.m. IST must not print as the day before
+  return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
+}
+function invoiceHtml(o){
+  const e=plEsc, money=n=>inr(Math.round(Number(n)||0));
+  const items=o.items||[];
+  const goods=items.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||1),0);
+  const total=Number(o.total)||goods;
+  const diff=Math.round(total-goods);   // the COD charge is not stored; it is the total less the items
+  const rows=items.map((i,n)=>{const q=Number(i.qty)||1,pr=Number(i.price)||0;
+    return `<tr><td>${n+1}</td><td>${e(i.name)}${i.color?`<span class="sub">${e(i.color)}</span>`:""}</td>`+
+      `<td class="c">${e(i.size||"—")}</td><td class="c">${q}</td><td class="r">${money(pr)}</td><td class="r">${money(pr*q)}</td></tr>`;}).join("");
+  const sum=[`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`];
+  if(diff>0)sum.push(`<tr><td>COD charge</td><td class="r">${money(diff)}</td></tr>`);
+  if(diff<0)sum.push(`<tr><td>Discount</td><td class="r">− ${money(-diff)}</td></tr>`);
+  sum.push(`<tr class="tot"><td>Total</td><td class="r">${money(total)}</td></tr>`);
+  const pm=o.paymentMode||"prepaid", online=Number(o.amountPaidOnline)||0, due=Number(o.codDue)||0;
+  const ref=o.paymentId?`<span class="sub">Razorpay ${e(o.paymentId)}</span>`:"";
+  const pay=[];
+  if(pm==="partial_cod"){pay.push(["Paid online (advance)"+ref,online]);pay.push(["Cash on delivery",due||Math.max(0,total-online)]);}
+  else if(pm==="cod")pay.push(["Cash on delivery",due||total]);
+  else if(pm==="cash")pay.push(["Paid in cash",total]);
+  else if(pm==="upi")pay.push(["Paid by UPI"+ref,online||total]);
+  else if(pm==="card")pay.push(["Paid by card"+ref,online||total]);
+  else if(pm==="bank")pay.push(["Paid by bank transfer"+ref,online||total]);
+  else pay.push(["Paid online"+ref,online||total]);
+  const no=e(invoiceNumber(o)), date=e(invoiceDate(o.placedAt)), S=INV_SELLER;
+  const addr=[o.addr,o.pin].filter(x=>String(x||"").trim()).map(e).join(", ");
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice ${no} · 365 Drop Store</title>
+<style>
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f2;color:#111;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.sheet{max-width:780px;margin:24px auto 16px;background:#fff;padding-bottom:28px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.bar{background:#111;color:#fff;padding:22px 32px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.brand{font-size:20px;font-weight:800;letter-spacing:3px}
+.tag{color:#d44;font-size:10.5px;letter-spacing:2px;margin-top:4px}
+.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}
+.meta{display:flex;gap:24px;padding:22px 32px 6px;flex-wrap:wrap}.meta>div{flex:1;min-width:180px}
+.lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:4px}
+table{border-collapse:collapse}
+.items{margin:16px 32px 0;width:calc(100% - 64px)}
+.items th{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#666;text-align:left;border-bottom:2px solid #111;padding:8px 6px}
+.items td{padding:10px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+.items th.c,.c{text-align:center}.items th.r,.r{text-align:right;white-space:nowrap}
+.sub{display:block;color:#666;font-size:12px}
+.sum{display:flex;justify-content:flex-end;padding:14px 32px 0}.sum table{width:300px}.sum td{padding:6px}
+.sum .tot td{border-top:2px solid #111;font-weight:800;font-size:16px;padding-top:10px}
+.pay{margin:22px 32px 0;padding:12px 16px;border:1px solid #e5e5e5;border-radius:6px}.pay table{width:100%}.pay td{padding:4px 0;vertical-align:top}
+.foot{margin:26px 32px 0;color:#666;font-size:12px;text-align:center}
+.noprint{display:block;margin:0 auto 28px;padding:11px 26px;background:#111;color:#fff;border:0;border-radius:6px;font-weight:700;letter-spacing:1px;cursor:pointer}
+@media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}.noprint{display:none}
+  .bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="sheet">
+ <div class="bar"><div><div class="brand">365 DROP STORE</div><div class="tag">CLOTHING OR NOTHING</div></div>
+  <div class="doc"><b>INVOICE</b>${no}<br>${date}</div></div>
+ <div class="meta">
+  <div><div class="lbl">From</div><b>${e(S.name)}</b><br>${e(S.street)}<br>${e(S.city)}<br>${e(S.phone)}<br>${e(S.web)}</div>
+  <div><div class="lbl">Bill to</div><b>${e(o.name||"Walk-in customer")}</b>${o.phone?`<br>${e(o.phone)}`:""}${addr?`<br>${addr}`:""}</div>
+  <div><div class="lbl">Order</div><b>${e(o.orderId)}</b><br>${e(INV_CH[o.channel]||"Ordered online")}<br>${date}</div>
+ </div>
+ <table class="items"><thead><tr><th>#</th><th>Item</th><th class="c">Size</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+ <tbody>${rows}</tbody></table>
+ <div class="sum"><table>${sum.join("")}</table></div>
+ <div class="pay"><div class="lbl">Payment</div><table>${pay.map(([l,a])=>`<tr><td>${l}</td><td class="r">${money(a)}</td></tr>`).join("")}</table></div>
+ <div class="foot">Thank you for shopping with 365 Drop Store.<br>Questions? WhatsApp us at 9990905969.</div>
+</div>
+<button class="noprint" onclick="window.print()">Print / Save as PDF</button>
+</body></html>`;
+}
+/* Opens the invoice in its own tab, where Print or Save as PDF works as normal.
+   Refuses anything that is not a live order in the list: no order, no invoice. */
+function openInvoice(orderId){
+  const o=(orders||[]).find(x=>x.orderId===orderId);
+  if(!o){showToast("No order "+orderId+" in the list. Refresh the orders and try again.",false);return;}
+  if(!invoiceAllowed(o)){showToast("Order "+orderId+" is "+o.status+", so it has no invoice.",false);return;}
+  const url=URL.createObjectURL(new Blob([invoiceHtml(o)],{type:"text/html;charset=utf-8"}));
+  const w=window.open(url,"_blank");
+  if(!w){URL.revokeObjectURL(url);showToast("Your browser blocked the invoice tab. Allow pop-ups for this page, then press Invoice again.",false);return;}
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function rnAdmOrders(){
   const filtered=_filteredOrders();
   document.getElementById("ocnt").textContent=filtered.length===orders.length
@@ -2440,10 +2559,10 @@ function rnAdmOrders(){
     const repeatBadge=hist.length>1?`<button class="rep-badge" onclick="showCustomerHistory('${_normPhone(o.phone)}')" title="See this customer's full history">↩ Order ${nth} of ${hist.length}</button>`:"";
     const itemsHtml=(o.items||[]).map(i=>{
       const attrs=[i.size,i.color].filter(Boolean).join(", ");
-      return `${i.name}${attrs?" ("+attrs+")":""} x${i.qty} — ${inr(i.price*i.qty)}`;
+      return `${_dspEsc(i.name)}${attrs?" ("+_dspEsc(attrs)+")":""} x${_dspEsc(i.qty)} — ${inr(i.price*i.qty)}`;
     }).join("<br>");
     const when=new Date(o.placedAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
-    const waLink=`https://wa.me/91${o.phone}`;
+    const waLink=`https://wa.me/91${_normPhone(o.phone)}`;   // digits only, so it cannot break out of the href
     return`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
         <div>
@@ -2459,14 +2578,15 @@ function rnAdmOrders(){
         </select>
         <button class="tb" onclick="toggleTrackingEditor('${o.orderId}')" title="Add or edit courier tracking">${o.trackingId?"✎ Tracking":"+ Tracking"}</button>
         <button class="tb" onclick="toggleOrderEditor('${o.orderId}')" title="Edit customer, items or amounts">✎ Edit</button>
+        ${invoiceAllowed(o)?`<button class="tb" onclick="openInvoice('${o.orderId}')" title="Open a printable invoice for this order">🧾 Invoice</button>`:""}
         <button class="tb tb-del" onclick="deleteOrder('${o.orderId}')" title="Delete this order permanently" style="margin-left:6px">Delete</button>
       </div>
-      <div style="margin-top:10px;font-size:13.5px;color:var(--white);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><a class="lf-name-link" onclick="lfOpen('${o.orderId}')" title="Open in Customer Lifeline">${o.name}</a> · <a href="${waLink}" target="_blank" rel="noopener" style="color:#2980B9">${o.phone}</a> ${repeatBadge}<button class="tb lf-open" onclick="lfOpen('${o.orderId}')">🔎 Lifeline</button></div>
+      <div style="margin-top:10px;font-size:13.5px;color:var(--white);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><a class="lf-name-link" onclick="lfOpen('${o.orderId}')" title="Open in Customer Lifeline">${_dspEsc(o.name)}</a> · <a href="${waLink}" target="_blank" rel="noopener" style="color:#2980B9">${_dspEsc(o.phone)}</a> ${repeatBadge}<button class="tb lf-open" onclick="lfOpen('${o.orderId}')">🔎 Lifeline</button></div>
       <div id="ord-edit-${o.orderId}" class="oe-box" style="display:none"></div>
-      <div style="font-size:13px;color:var(--off);margin-top:2px">${o.addr} — ${o.pin}</div>
+      <div style="font-size:13px;color:var(--off);margin-top:2px">${_dspEsc(o.addr)} — ${_dspEsc(o.pin)}</div>
       <div style="font-size:13px;color:var(--off);margin-top:8px;line-height:1.6">${itemsHtml}</div>
       <div style="margin-top:8px;font-weight:700;color:var(--white)">Total: ${inr(o.total)}</div>
-      ${o.trackingId?`<div style="margin-top:6px;font-size:12.5px;color:#2980B9">📦 ${o.courierPartner} · AWB ${o.trackingId}</div>`:""}${o.courierOrderId?`<div style="margin-top:3px;font-size:11.5px;color:var(--off)">🔒 Courier order ID (internal): <b>${o.courierOrderId}</b></div>`:""}${_shipWaBtns(o)}
+      ${o.trackingId?`<div style="margin-top:6px;font-size:12.5px;color:#2980B9">📦 ${_dspEsc(o.courierPartner)} · AWB ${_dspEsc(o.trackingId)}</div>`:""}${o.courierOrderId?`<div style="margin-top:3px;font-size:11.5px;color:var(--off)">🔒 Courier order ID (internal): <b>${_dspEsc(o.courierOrderId)}</b></div>`:""}${_shipWaBtns(o)}
       <div id="trk-editor-${o.orderId}" style="display:none;margin-top:10px;padding:12px;background:var(--bg2,rgba(0,0,0,.03));border-radius:8px;border:1px solid var(--line)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="trk-courier-${o.orderId}" style="flex:1;min-width:130px">
@@ -3340,14 +3460,14 @@ async function lookupCustomer(){
     if(data.error)throw new Error(data.error);
     if(!data.orders.length){resultEl.innerHTML='<p style="color:var(--off);font-size:13px">No orders found for that phone/name.</p>';return;}
     const s=data.summary;
-    const chanStr=Object.entries(s.channels).map(([c,n])=>`${c}: ${n}`).join(" · ");
+    const chanStr=Object.entries(s.channels).map(([c,n])=>`${_dspEsc(c)}: ${_dspEsc(n)}`).join(" · ");
     const rowsHtml=data.orders.map(o=>{
       const when=new Date(o.placed_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-      const items=(o.items||[]).map(i=>`${i.name}${i.size?" ("+i.size+")":""} x${i.qty}`).join(", ");
+      const items=(o.items||[]).map(i=>`${_dspEsc(i.name)}${i.size?" ("+_dspEsc(i.size)+")":""} x${_dspEsc(i.qty)}`).join(", ");
       return `<div style="padding:8px 0;border-top:1px solid var(--line);font-size:12.5px">
-        <div style="display:flex;justify-content:space-between"><b>${o.order_id}</b><span style="color:var(--off)">${when}</span></div>
+        <div style="display:flex;justify-content:space-between"><b>${_dspEsc(o.order_id)}</b><span style="color:var(--off)">${when}</span></div>
         <div style="color:var(--off);margin-top:2px">${items||"—"}</div>
-        <div style="margin-top:2px"><b>${inr(o.total)}</b> · ${o.status}${o.tracking_id?` · 📦 ${o.tracking_id}`:""}</div>
+        <div style="margin-top:2px"><b>${inr(o.total)}</b> · ${_dspEsc(o.status)}${o.tracking_id?` · 📦 ${_dspEsc(o.tracking_id)}`:""}</div>
       </div>`;
     }).join("");
     resultEl.innerHTML=`<div style="padding:12px;background:var(--bg2,rgba(0,0,0,.03));border-radius:8px">
@@ -3360,7 +3480,7 @@ async function lookupCustomer(){
       ${rowsHtml}
     </div>`;
   }catch(e){
-    resultEl.innerHTML=`<p style="color:#C0392B;font-size:13px">${e.message}</p>`;
+    resultEl.innerHTML=`<p style="color:#C0392B;font-size:13px">${_dspEsc(e.message)}</p>`;
   }
 }
 function deleteOrder(orderId){
@@ -3813,32 +3933,79 @@ async function refreshProductsFromSupabase(){
     showToast("✓ Refreshed — "+products.length+" products from live.",true);
   }catch(e){showToast("⚠️ Refresh failed (network).",false);}
 }
-async function syncSoldFromOrders(){
-  const msg=document.getElementById("sync-sold-msg");
-  if(msg)msg.textContent="Loading orders from Supabase...";
-  // load fresh orders
-  const ok=await loadOrdersFromSupabase();
-  if(!ok&&!orders.length){if(msg)msg.textContent="No orders found.";return;}
-  // count items per product name (orders store name, not ID — match by name)
+/* How many of each product the orders account for, keyed by product NAME.
+   Orders store the name as it was at the time, not the product id, so this is
+   the only key available — see the rename caveat in syncSoldFromOrders.
+   Kept separate from the screen so the counting rule can be checked on its own. */
+function soldCountsFromOrders(list){
   const counts={};
-  orders.forEach(o=>{
-    if(o.status==="cancelled")return;// skip cancelled
-    (o.items||[]).forEach(item=>{
-      const name=(item.name||"").trim();
+  (list||[]).forEach(o=>{
+    if(!o||o.status==="cancelled")return;          // a cancelled order sold nothing
+    ((o&&o.items)||[]).forEach(item=>{
+      const name=String((item&&item.name)||"").trim();
       if(!name)return;
-      counts[name]=(counts[name]||0)+(item.qty||1);
+      counts[name]=(counts[name]||0)+(Number(item&&item.qty)||1);
     });
   });
-  // match to products and update soldCount
-  let updated=0;
+  return counts;
+}
+
+/* Rewrites the "X sold" figure on every product from the order history.
+
+   That figure is shown to customers, so this asks first and then pushes each
+   change live itself. It used to leave everything in this browser only and
+   tell him to re-save all 88 products by hand, which meant the storefront kept
+   the old numbers and nothing said so.
+
+   A product is matched by name. If a product was renamed after its orders were
+   placed, those orders no longer match it, so its figure is left exactly as it
+   is rather than reset to zero - and the count of such products is reported,
+   because a silent "nothing matched" is indistinguishable from "nothing sold". */
+async function syncSoldFromOrders(){
+  const msg=document.getElementById("sync-sold-msg");
+  const say=t=>{if(msg)msg.textContent=t;};
+  if(!confirm("Rewrite the \u201cX sold\u201d figure on every product from the order history?\n\nThat figure is shown to customers. Products with no order under their current name are left alone, not zeroed."))return;
+
+  say("Loading orders\u2026");
+  const loaded=await loadOrdersFromSupabase();
+  if(!loaded&&!orders.length){say("Could not load orders \u2014 nothing was changed.");return;}
+
+  const counts=soldCountsFromOrders(orders);
+  const changed=[];let matched=0,already=0,noMatch=0;
   products.forEach(p=>{
-    const c=counts[p.name]||0;
-    if(c>0){p.soldCount=c;updated++;}
+    const c=counts[String(p.name||"").trim()];
+    if(c===undefined){noMatch++;return;}            // no order under this name
+    matched++;
+    if(Number(p.soldCount||0)===c){already++;return;}
+    p.soldCount=c;changed.push(p);
   });
   LS.set("ds_p",products);
-  ldProds();renderGrid();
-  if(msg)msg.textContent=`✓ Updated ${updated} products from ${orders.length} orders. Highest: ${Math.max(...Object.values(counts))} units. Save each product to sync to Supabase.`;
-  showToast(`Sold counts synced from ${orders.length} orders`,true);
+  if(typeof ldProds==="function")ldProds();
+  if(typeof renderGrid==="function")renderGrid();
+  if(typeof apSts==="function")apSts();
+
+  const nm=n=>`${n} product${n===1?"":"s"} ${n===1?"has":"have"} no order under its current name`;
+  if(!changed.length){
+    say(matched
+      ? `Nothing to change \u2014 all ${matched} matched product${matched===1?"":"s"} already had the right figure`+
+        (noMatch?`, and ${nm(noMatch)}.`:".")
+      : `No product matched an order by name, so nothing was changed`+
+        (noMatch?` \u2014 ${nm(noMatch)}.`:"."));
+    showToast("Sold counts already match the orders",true);
+    return;
+  }
+
+  say(`Updating ${changed.length} product(s) live\u2026`);
+  let pushed=0;
+  for(const p of changed){ await syncProductMeta(p); pushed++; say(`Updating live\u2026 ${pushed} of ${changed.length}`); }
+
+  const vals=Object.values(counts);
+  // Math.max() with no arguments is -Infinity, which this line used to print.
+  const peak=vals.length?Math.max.apply(null,vals):0;
+  say(`\u2713 Updated ${changed.length} product${changed.length===1?"":"s"} from ${orders.length} order${orders.length===1?"":"s"} and pushed them live. `+
+      `${already} already matched. Best seller: ${peak} unit${peak===1?"":"s"}.`+
+      (noMatch?` ${nm(noMatch)}, so ${noMatch===1?"it was":"they were"} left as ${noMatch===1?"it is":"they are"}.`:""));
+  showToast(`Sold counts synced on ${changed.length} product${changed.length===1?"":"s"}`,true);
 }
 // Storefront boot code that also touched admin elements ran before this panel was
 // on the page: the product form's Fit dropdown and the palette's .btn-w colours.
@@ -4374,7 +4541,9 @@ function renderCostGrid(){
         '<td class="pl-num">'+plN(x.units_sold)+'</td>'+
         '<td class="pl-num">'+(x.current_cost==null?'<span style="color:var(--pl-mid)">—</span>':plR(x.current_cost))+'</td>'+
         '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-cost-i" '+
-          'placeholder="'+(x.current_cost==null?"—":x.current_cost)+'" oninput="plCostMargin(this)"></td>'+
+          'value="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'data-was="'+(x.current_cost==null?"":plEsc(x.current_cost))+'" '+
+          'placeholder="—" oninput="plCostMargin(this)"></td>'+
         '<td class="pl-num pl-cost-m"'+_plMarginCell(sp,x.current_cost)+'</td></tr>';
     }).join("")+'</tbody>';
   plCostStatus();
@@ -4411,16 +4580,28 @@ function plCostMargin(inp){
   cell.style.color = m<=0 ? "var(--pl-cost)" : "var(--pl-ink)";
   plCostStatus();
 }
-function plCostStatus(){
-  const n=[...document.querySelectorAll(".pl-cost-i")].filter(i=>String(i.value).trim()!=="").length;
-  const s=document.getElementById("pl-cost-status");
-  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Blank rows stay untouched.";
+/* A box now carries the saved buying price as its value, so "not blank" no
+   longer means "he changed it". Count only boxes that differ from what the
+   backend holds, or the line would claim all 88 products are ready to save
+   every time the tab opens. */
+function plCostChanged(i){
+  if(!i)return false;
+  const v=String(i.value).trim();
+  return v!=="" && v!==String(i.dataset.was||"").trim();
 }
+function plCostStatus(){
+  const n=[...document.querySelectorAll(".pl-cost-i")].filter(plCostChanged).length;
+  const s=document.getElementById("pl-cost-status");
+  if(s)s.textContent=n?n+" buying price(s) ready to save":"Type a buying price on any row. Unchanged rows stay untouched.";
+}
+/* Every box used to start blank, so "the first non-blank one" was always the
+   figure he had just typed. Now a box starts with the saved price in it, so
+   take the first box he actually CHANGED and copy that into the rest. */
 function plFillDown(){
   const ins=[...document.querySelectorAll(".pl-cost-i")];
-  const first=ins.find(i=>String(i.value).trim()!=="");
+  const first=ins.find(plCostChanged)||ins.find(i=>String(i.value).trim()!=="");
   if(!first){showToast("Type a buying price in the first row, then copy it down",false);return;}
-  ins.forEach(i=>{if(String(i.value).trim()===""){i.value=first.value;plCostMargin(i);}});
+  ins.forEach(i=>{if(i!==first){i.value=first.value;plCostMargin(i);}});
   plCostStatus();
 }
 async function saveCostGrid(){
@@ -4431,10 +4612,11 @@ async function saveCostGrid(){
   const rows=[];
   document.querySelectorAll("#pl-cost-grid tbody tr").forEach(tr=>{
     const i=tr.querySelector(".pl-cost-i"); if(!i)return;
-    const v=String(i.value).trim(); if(v==="")return;
+    if(!plCostChanged(i))return;              // unchanged rows are not rewritten
+    const v=String(i.value).trim();
     rows.push({product_id:tr.dataset.pid,unit_cost:v,effective_from:from,supplier:supplier,batch_ref:batch});
   });
-  if(!rows.length){showToast("Nothing to save — every buying price is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — no buying price was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveProductCosts",{rows:rows});
@@ -4479,6 +4661,26 @@ function plBulkFill(){
   showToast("Filled "+n+" row(s). Nothing is saved until you press Save delivery charges.");
 }
 
+/* One box in the delivery-charges grid.
+
+   It used to render a saved figure as the PLACEHOLDER. After a save the grid
+   is rebuilt from the backend, so every box he had just filled came back
+   empty with the figure in grey hint text — indistinguishable from the "—" of
+   an order with no charge entered. That is why the entries looked like they
+   disappeared the moment he pressed Save. The figures were saved correctly
+   every time; they just stopped being visible.
+
+   A stored figure is now the box's VALUE, so a filled row reads as filled.
+   data-was carries what the backend holds, and the save only sends a box whose
+   value differs from it, so pressing Save twice does not rewrite every row. */
+function plShipIn(cls,stored){
+  const has=(stored!==null&&stored!==undefined&&stored!=="");
+  const v=has?plEsc(stored):"";
+  return '<input type="text" inputmode="decimal" class="pl-in '+cls+'"'+
+    ' value="'+v+'" data-was="'+v+'" placeholder="—"'+
+    ' oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==(this.dataset.was||\'\'))">';
+}
+
 function renderShipGrid(){
   const el=document.getElementById("pl-ship-grid");
   if(!_pnlShip){el.innerHTML='<tbody><tr><td class="pl-empty">Loading orders…</td></tr></tbody>';return;}
@@ -4486,7 +4688,16 @@ function renderShipGrid(){
   if(_pnlShipFilter==="shipped")r=r.filter(x=>x.was_shipped);
   else if(_pnlShipFilter==="missing")r=r.filter(x=>x.was_shipped&&(x.shipping_cost===null||x.shipping_cost===undefined));
   r=r.slice(0,400);
-  if(!r.length){el.innerHTML='<tbody><tr><td class="pl-empty">Nothing matches that filter.</td></tr></tbody>';return;}
+  if(!r.length){
+    /* "Missing a cost" empties as soon as the last blank one is filled. Saying
+       "nothing matches" there reads like the entries were lost, which is what
+       it looked like after a save. Say what actually happened instead. */
+    const msg=(_pnlShipFilter==="missing")
+      ? 'Every shipped order now has a delivery charge. Press "Shipped only" to see them.'
+      : 'Nothing matches that filter.';
+    el.innerHTML='<tbody><tr><td class="pl-empty">'+msg+'</td></tr></tbody>';
+    const s0=document.getElementById("pl-ship-status"); if(s0)s0.textContent="";
+    return;}
   el.innerHTML='<thead><tr><th>Order</th><th>Date</th><th>Zone</th><th>Courier</th>'+
     '<th class="pl-num">Order value</th><th class="pl-num">Courier charged you ₹</th>'+
     '<th class="pl-num">COD remittance ₹</th><th class="pl-num">Packaging ₹</th></tr></thead><tbody>'+
@@ -4494,18 +4705,15 @@ function renderShipGrid(){
       '<td style="font-family:var(--pl-mono);font-size:11.5px">'+plEsc(x.order_id)+'</td>'+
       '<td>'+plEsc(x.order_date)+'</td>'+
       '<td>'+(x.is_ncr?'NCR':'Rest')+'</td>'+
-      '<td><select class="pl-sel pl-ship-c"><option value="">—</option>'+
+      '<td><select class="pl-sel pl-ship-c" data-was="'+plEsc(x.courier||"")+'"><option value="">—</option>'+
         ["Delhivery","Blue Dart","Other"].map(c=>'<option'+(x.courier===c?' selected':'')+'>'+c+'</option>').join("")+
         '</select></td>'+
       '<td class="pl-num">'+plR(x.gmv)+'</td>'+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-s" placeholder="'+
-        (x.shipping_cost==null?"—":x.shipping_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>'+
+      '<td class="pl-num">'+plShipIn("pl-ship-s",x.shipping_cost)+'</td>'+
       (plIsPrepaid(x)
         ? '<td class="pl-num"><span class="pl-na-cell" title="Prepaid order — the courier collects no cash, so there is no remittance fee">n/a · prepaid</span></td>'
-        : '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-f" placeholder="'+
-          (x.cod_remit_fee==null?"—":x.cod_remit_fee)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td>')+
-      '<td class="pl-num"><input type="text" inputmode="decimal" class="pl-in pl-ship-p" placeholder="'+
-        (x.packaging_cost==null?"—":x.packaging_cost)+'" oninput="this.classList.toggle(\'pl-dirty\',this.value.trim()!==\'\')"></td></tr>').join("")+
+        : '<td class="pl-num">'+plShipIn("pl-ship-f",x.cod_remit_fee)+'</td>')+
+      '<td class="pl-num">'+plShipIn("pl-ship-p",x.packaging_cost)+'</td></tr>').join("")+
     '</tbody>';
   const s=document.getElementById("pl-ship-status");
   if(s)s.textContent=r.length+" order(s) shown. Blank boxes are left untouched.";
@@ -4523,13 +4731,18 @@ async function saveShipGrid(){
     // on it at all. Reading .value off that missing cell threw, which killed the
     // whole click: the Save button looked dead whenever a prepaid order was in
     // the list. Every cell is optional here, exactly as the bulk fill treats them.
-    if(s&&String(s.value).trim()!==""){row.shipping_cost=s.value.trim();any=true;}
-    if(f&&String(f.value).trim()!==""){row.cod_remit_fee=f.value.trim();any=true;}
-    if(p&&String(p.value).trim()!==""){row.packaging_cost=p.value.trim();any=true;}
-    if(c&&c.value){row.courier=c.value;any=true;}
+    // A box now carries the stored figure as its value, so "not blank" no longer
+    // means "he changed it". Send only what differs from what the backend holds.
+    const chg=el=>{if(!el)return null;const v=String(el.value).trim();
+      return (v!==""&&v!==String(el.dataset.was||"").trim())?v:null;};
+    const vs=chg(s),vf=chg(f),vp=chg(p);
+    if(vs!==null){row.shipping_cost=vs;any=true;}
+    if(vf!==null){row.cod_remit_fee=vf;any=true;}
+    if(vp!==null){row.packaging_cost=vp;any=true;}
+    if(c&&c.value&&c.value!==String(c.dataset.was||"")){row.courier=c.value;any=true;}
     if(any)rows.push(row);
   });
-  if(!rows.length){showToast("Nothing to save — every box is blank",false);return;}
+  if(!rows.length){showToast("Nothing to save — nothing was changed",false);return;}
   btn.disabled=true;btn.textContent="Saving…";
   try{
     const r=await plFn("saveOrderCosts",{rows:rows});
