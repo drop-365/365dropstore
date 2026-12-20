@@ -2603,7 +2603,7 @@ function rnAdmOrders(){
     }).join("<br>");
     const yr=ms=>_istDay(ms).slice(0,4);
     const when=_fmtWhen(o.placedAt,yr(o.placedAt)!==yr(Date.now()))+_datedNotes(o).map(([k,ms])=>
-      ` <span style="color:#8A5100;font-weight:600" title="${k==="logged"?"Entered":"Date, items, amount or customer changed"} on ${_fmtWhen(ms,true)}">· ${k} ${_fmtDay(ms,yr(ms)!==yr(o.placedAt))}</span>`).join("");
+      ` <span style="color:var(--lf-warn);font-weight:600" title="${k==="logged"?"Entered":"Date, items, amount or customer changed"} on ${_fmtWhen(ms,true)}">· ${k} ${_fmtDay(ms,yr(ms)!==yr(o.placedAt))}</span>`).join("");
     const waLink=`https://wa.me/91${_normPhone(o.phone)}`;   // digits only, so it cannot break out of the href
     return`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
