@@ -499,6 +499,7 @@
         <div class="pff"><label>Customer Name</label><input type="text" id="wo-name" placeholder="Aryan M."/></div>
         <div class="pff"><label>Phone</label><input type="text" id="wo-phone" placeholder="9xxxxxxxxx" inputmode="tel" oninput="woPhoneLookup()"/><div id="wo-cust"></div></div>
         <div class="pff"><label>Pincode <span style="text-transform:none;font-weight:400">(leave blank for a walk-in)</span></label><input type="text" id="wo-pin" inputmode="numeric" maxlength="6" placeholder="110001"/></div>
+        <div class="pff"><label>Sold on <span style="text-transform:none;font-weight:400">(leave blank if it's right now · India time)</span></label><input type="datetime-local" id="wo-when" onfocus="this.max=_istInputValue(Date.now())"/></div>
         <div class="pff full"><label>Delivery address <span style="text-transform:none;font-weight:400">(optional — saved for their next order)</span></label><textarea id="wo-addr" rows="2" placeholder="House / street, area, city"></textarea></div>
         <div class="pff full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:2px">
           <label>Articles in this order <span style="text-transform:none;font-weight:400;color:var(--off)">— one customer, add as many as they bought</span></label>
