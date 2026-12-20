@@ -441,6 +441,34 @@ function woRecalcTotal(){
   const el=document.getElementById("wo-grandtotal");
   if(el)el.textContent=inr(total);
 }
+/* ===== SALE DATE & TIME (added 2026-12-21) =====
+   A sale logged late carries the moment it really happened ("Sold on"), and a
+   store / WhatsApp / Instagram sale's date can be corrected in ✎ Edit. Times are
+   India time. The orders table stamps when each order was really logged and
+   when its date, items, amount or customer last changed (trigger orders_stamps);
+   the order card and the invoice show those whenever they fall on a later day
+   than the sale, so a late entry or a later change is never hidden. */
+const _IST_MS=5.5*3600e3, _SOLD_SLACK_MS=5*60*1000, _SOLD_EARLIEST=Date.UTC(2000,0,1);
+const _OFFLINE_SRC=["store","whatsapp","instagram"], _LIVE_ST=["pending","confirmed","fulfilled"];
+function _istInputValue(ms){const d=new Date(ms+_IST_MS);return isNaN(d)?"":d.toISOString().slice(0,16);}   // value for <input type="datetime-local">
+function _istParseInput(v){return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v||"")?Date.parse(v+":00+05:30"):NaN;}
+function _istDay(ms){const d=new Date(ms+_IST_MS);return isNaN(d)?"":d.toISOString().slice(0,10);}   // "" for a bad date: never break the list
+function _fmtWhen(ms,year){return new Date(ms).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",...(year?{year:"numeric"}:{}),hour:"numeric",minute:"2-digit",hour12:true}).replace(/\s/g," ");}
+function _fmtDay(ms,year){return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",...(year?{year:"numeric"}:{})});}
+// Same rules as the server (supabase/functions/log-sale/sold_at.ts)
+function _soldAtError(ms){
+  if(!Number.isFinite(ms))return "Pick the date and the time of the sale.";
+  if(ms>Date.now()+_SOLD_SLACK_MS)return "The sale date and time can't be in the future.";
+  if(ms<_SOLD_EARLIEST)return "Check the year of the sale date.";
+  return "";
+}
+function _isOfflineOrder(o){return o.source?_OFFLINE_SRC.includes(o.source):/^(ST|WA|IG)-/.test(o.orderId||"");}
+function _datedNotes(o){   // [["logged"|"changed", ms]] that fall on a later day than the sale
+  const day=_istDay(o.placedAt), out=[];
+  if(o.loggedAt&&_istDay(o.loggedAt)>day)out.push(["logged",o.loggedAt]);
+  if(o.changedAt&&_istDay(o.changedAt)>day)out.push(["changed",o.changedAt]);
+  return out;
+}
 async function saveWhatsappOrder(){
   const msg=document.getElementById("wo-msg");
   const g=id=>(document.getElementById(id)||{}).value||"";
@@ -449,6 +477,8 @@ async function saveWhatsappOrder(){
   function fail(t){if(msg){msg.textContent="\u2717 "+t;msg.style.color="#C0392B";}}
   if(!name)return fail("Customer name is required.");
   if(pin&&!/^[1-9][0-9]{5}$/.test(pin))return fail("Pincode must be 6 digits and not start with 0.");
+  const whenV=g("wo-when"); let soldMs=null;   // blank = the sale is happening now
+  if(whenV){soldMs=_istParseInput(whenV);const err=_soldAtError(soldMs);if(err)return fail(err);}
   if(!_adminPw)return fail("Admin session expired — refresh and log in again.");
 
   const wrap=document.getElementById("wo-lines");
@@ -471,7 +501,7 @@ async function saveWhatsappOrder(){
     const res=await fetch(SB_FN_BASE+"log-sale",{
       method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY,"Authorization":"Bearer "+SB_APIKEY},
       body:JSON.stringify({action:"log",password:_adminPw,items,
-        channel,paymentMode,customerName:name,phone,pincode:pin,address})
+        channel,paymentMode,customerName:name,phone,pincode:pin,address,soldAt:soldMs!=null?new Date(soldMs).toISOString():undefined})
     });
     const data=await res.json();
     if(data.error)throw new Error(data.error);
@@ -480,13 +510,20 @@ async function saveWhatsappOrder(){
     if(!res.ok||!data.order_id)throw new Error(data.message||("Server did not confirm the save (HTTP "+res.status+"). Nothing was logged -- please retry."));
     const n=data.items_logged||items.length;
     const prev=_woCust&&_woCust.phone===_normPhone(phone)?_woCust.count:0;
-    if(msg){msg.textContent="\u2713 Logged "+data.order_id+" \u2014 "+n+" article"+(n>1?"s":"")+" on one order, "+inr(data.total)+" total."+(prev?" Added to "+name+"'s history (order "+(prev+1)+").":" New customer saved.");msg.style.color="#2ecc71";}
-    ["wo-name","wo-phone","wo-pin","wo-addr"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
+    // An older log-sale ignores soldAt and saves the sale as "now": never report that as done.
+    const wrongTime=soldMs!=null&&!(data.placed_at&&Math.abs(Date.parse(data.placed_at)-soldMs)<1000);
+    if(msg&&wrongTime){msg.textContent="\u2717 Logged "+data.order_id+", but it was saved as "+(data.placed_at?_fmtWhen(Date.parse(data.placed_at),true):"right now")+" instead of "+_fmtWhen(soldMs,true)+". Fix its date with \u270E Edit.";msg.style.color="#C0392B";}
+    else if(msg){msg.textContent="\u2713 Logged "+data.order_id+" \u2014 "+n+" article"+(n>1?"s":"")+" on one order, "+inr(data.total)+" total."+(soldMs!=null?" Dated "+_fmtWhen(soldMs,true)+".":"")+(prev?" Added to "+name+"'s history (order "+(prev+1)+").":" New customer saved.");msg.style.color="#2ecc71";}
+    ["wo-name","wo-phone","wo-pin","wo-addr","wo-when"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
     _woCust=null;const wc=document.getElementById("wo-cust");if(wc)wc.innerHTML="";
     delete _woCache[_normPhone(phone)];   // this sale changes their history — never answer this phone from the pre-sale cache again
     wrap.innerHTML="";woAddLine();
     if(typeof loadDispatchStats==="function")loadDispatchStats();
-    if(typeof loadOrdersFromSupabase==="function")loadOrdersFromSupabase();
+    if(typeof loadOrdersFromSupabase==="function")loadOrdersFromSupabase().then(listed=>{
+      // The panel lists the newest 500 orders by sale date: say so when an old-dated sale falls outside them.
+      if(listed&&soldMs!=null&&!wrongTime&&msg&&!orders.some(x=>x.orderId===data.order_id))
+        msg.textContent+=" It's older than the newest 500 orders this panel loads, so it won't appear in the list below.";
+    });
   }catch(e){fail(e.message||"Could not reach the logging service. Try again.");}
 }
 const _PAY_FAIL_LABEL={closed:"Closed payment screen",timeout:"UPI timed out",unsupported:"UPI app not supported",funds:"Low balance / limit",pin:"Wrong UPI PIN",bank:"Bank didn't respond",failed:"Payment failed",unknown:"Payment failed"};
@@ -1678,6 +1715,9 @@ async function loadOrdersFromSupabase(){
       orderId:o.order_id,name:o.customer_name,phone:o.phone,
       addr:o.address,pin:o.pincode,items:o.items||[],
       total:o.total,status:o.status,placedAt:new Date(o.placed_at).getTime(),
+      loggedAt:o.logged_at?new Date(o.logged_at).getTime():null,   // null = entered before 21 Dec 2026
+      changedAt:o.changed_at?new Date(o.changed_at).getTime():null,
+      source:o.source||"",
       paymentMode:o.payment_mode||"prepaid",
       amountPaidOnline:o.amount_paid_online,
       codDue:o.cod_due,
@@ -2456,6 +2496,7 @@ function invoiceDate(ms){
   // placed_at is stored in UTC; an order at 1 a.m. IST must not print as the day before
   return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
 }
+function invoiceWhen(ms){return _fmtWhen(ms,true);}   // "19 Dec 2026, 6:30 pm", India time
 function invoiceHtml(o){
   const e=plEsc, money=n=>inr(Math.round(Number(n)||0));
   const items=o.items||[];
@@ -2479,7 +2520,9 @@ function invoiceHtml(o){
   else if(pm==="card")pay.push(["Paid by card"+ref,online||total]);
   else if(pm==="bank")pay.push(["Paid by bank transfer"+ref,online||total]);
   else pay.push(["Paid online"+ref,online||total]);
-  const no=e(invoiceNumber(o)), date=e(invoiceDate(o.placedAt)), S=INV_SELLER;
+  const no=e(invoiceNumber(o)), date=e(invoiceWhen(o.placedAt)), S=INV_SELLER;
+  // Entered or changed on a later day than the sale: printed under the date, never hidden
+  const dated=_datedNotes(o).map(([k,ms])=>k+" "+e(invoiceDate(ms))).join(" · ");
   const addr=[o.addr,o.pin].filter(x=>String(x||"").trim()).map(e).join(", ");
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2492,7 +2535,7 @@ body{margin:0;background:#f2f2f2;color:#111;font:14px/1.5 -apple-system,BlinkMac
 .bar{background:#111;color:#fff;padding:22px 32px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .brand{font-size:20px;font-weight:800;letter-spacing:3px}
 .tag{color:#d44;font-size:10.5px;letter-spacing:2px;margin-top:4px}
-.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}
+.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}.doc .dated{display:block;margin-top:3px;font-size:10.5px;color:#e8c07a}
 .meta{display:flex;gap:24px;padding:22px 32px 6px;flex-wrap:wrap}.meta>div{flex:1;min-width:180px}
 .lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:4px}
 table{border-collapse:collapse}
@@ -2511,7 +2554,7 @@ table{border-collapse:collapse}
 </style></head><body>
 <div class="sheet">
  <div class="bar"><div><div class="brand">365 DROP STORE</div><div class="tag">CLOTHING OR NOTHING</div></div>
-  <div class="doc"><b>INVOICE</b>${no}<br>${date}</div></div>
+  <div class="doc"><b>INVOICE</b>${no}<br>${date}${dated?`<span class="dated">${dated}</span>`:""}</div></div>
  <div class="meta">
   <div><div class="lbl">From</div><b>${e(S.name)}</b><br>${e(S.street)}<br>${e(S.city)}<br>${e(S.phone)}<br>${e(S.web)}</div>
   <div><div class="lbl">Bill to</div><b>${e(o.name||"Walk-in customer")}</b>${o.phone?`<br>${e(o.phone)}`:""}${addr?`<br>${addr}`:""}</div>
@@ -2561,7 +2604,9 @@ function rnAdmOrders(){
       const attrs=[i.size,i.color].filter(Boolean).join(", ");
       return `${_dspEsc(i.name)}${attrs?" ("+_dspEsc(attrs)+")":""} x${_dspEsc(i.qty)} — ${inr(i.price*i.qty)}`;
     }).join("<br>");
-    const when=new Date(o.placedAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+    const yr=ms=>_istDay(ms).slice(0,4);
+    const when=_fmtWhen(o.placedAt,yr(o.placedAt)!==yr(Date.now()))+_datedNotes(o).map(([k,ms])=>
+      ` <span style="color:#8A5100;font-weight:600" title="${k==="logged"?"Entered":"Date, items, amount or customer changed"} on ${_fmtWhen(ms,true)}">· ${k} ${_fmtDay(ms,yr(ms)!==yr(o.placedAt))}</span>`).join("");
     const waLink=`https://wa.me/91${_normPhone(o.phone)}`;   // digits only, so it cannot break out of the href
     return`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
@@ -3387,6 +3432,7 @@ function toggleOrderEditor(oid){
       <label>Pincode<input id="oe-pin-${oid}" value="${v(o.pin)}" inputmode="numeric" maxlength="6"/></label>
       <label>Channel<select id="oe-ch-${oid}">${_oeOpts(_OE_CH,o.channel||"website")}</select></label>
       <label>Payment<select id="oe-pay-${oid}" onchange="oeRecalc('${oid}')">${_oeOpts(_OE_PAY,o.paymentMode||"prepaid")}</select></label>
+      ${_oeWhenField(o)}
     </div>
     <div class="oe-h">Items <span>product · size · qty · price each</span></div>
     <div id="oe-lines-${oid}">${(o.items||[]).map(it=>_oeLine(oid,it)).join("")}</div>
@@ -3399,6 +3445,17 @@ function toggleOrderEditor(oid){
     <div class="oe-hint" id="oe-hint-${oid}"></div>
     <div class="oe-act"><button class="btn btn-w" onclick="saveOrderEdit('${oid}')">Save changes</button><button class="tb" onclick="toggleOrderEditor('${oid}')">Cancel</button><small id="oe-msg-${oid}"></small></div>`;
   box.style.display="block"; oeRecalc(oid);
+  // Open on the stored total. If it already differs from what the items add up to (a COD
+  // charge or a discount), keep it until you change it or press Reset: fixing a date, name
+  // or address must never rewrite the money.
+  const tot=document.getElementById("oe-total-"+oid), stored=Math.round(Number(o.total)||0);
+  if(tot&&Math.round(Number(tot.value)||0)!==stored){tot.value=stored;tot.dataset.manual="1";oeRecalc(oid);}
+}
+function _oeWhenField(o){
+  if(_isOfflineOrder(o)&&_LIVE_ST.includes(o.status))
+    return `<label>Sold on (India time)<input type="datetime-local" id="oe-when-${o.orderId}" value="${_istInputValue(o.placedAt)}" max="${_istInputValue(Date.now())}"/></label>`;
+  const why=_isOfflineOrder(o)?"Restore this order to change its date.":"Website orders keep their checkout time.";
+  return `<label>Sold on<span style="font-size:13px;color:var(--white)">${_dspEsc(_fmtWhen(o.placedAt,true))}</span><small>${why}</small></label>`;
 }
 function oeProdChange(sel,oid){
   const line=sel.closest(".oe-line"); const p=products.find(x=>x.id===sel.value);
@@ -3424,25 +3481,80 @@ function oeRecalc(oid){
     if(t!==Math.round(auto))m+=` <b>Total is set by hand to ${inr(t)}.</b> <a onclick="const e=document.getElementById('oe-total-${oid}');delete e.dataset.manual;oeRecalc('${oid}')">Reset</a>`;
     hint.innerHTML=m;}
 }
+// What the order editor actually changed, in admin-orders "update" shape. Only these are
+// sent, so a date, name or address fix never rewrites the items or the money, and an
+// order isn't stamped "changed" for nothing.
+function _oeChanges(o,f){
+  const u={}, t=v=>String(v==null?"":v).trim(), num=v=>(v==null||v==="")?null:Number(v);
+  const key=a=>JSON.stringify((a||[]).map(i=>[String(i.id||""),String(i.name||""),String(i.size||"").trim(),String(i.color||""),Number(i.qty)||0,Number(i.price)||0]));
+  if(t(f.name)!==t(o.name))u.name=t(f.name);
+  if(_normPhone(f.phone)!==_normPhone(o.phone))u.phone=t(f.phone);
+  if(t(f.address)!==t(o.addr))u.address=t(f.address);
+  if(t(f.pincode)!==t(o.pin))u.pincode=t(f.pincode);
+  if(f.channel!==(o.channel||"website"))u.channel=f.channel;
+  if(f.paymentMode!==(o.paymentMode||"prepaid"))u.paymentMode=f.paymentMode;
+  if(num(f.amountPaidOnline)!==num(o.amountPaidOnline))u.amountPaidOnline=f.amountPaidOnline;
+  if(num(f.codDue)!==num(o.codDue))u.codDue=f.codDue;
+  if(key(f.items)!==key(o.items))u.items=f.items;
+  if(Math.round(Number(f.total)||0)!==Math.round(Number(o.total)||0))u.total=Number(f.total)||0;
+  return u;
+}
+function _oeApplyDates(o,r){   // from a log-sale or admin-orders reply
+  if(r.placed_at)o.placedAt=Date.parse(r.placed_at);
+  if("logged_at" in r)o.loggedAt=r.logged_at?Date.parse(r.logged_at):null;
+  if("changed_at" in r)o.changedAt=r.changed_at?Date.parse(r.changed_at):null;
+  if(r.source)o.source=r.source;
+}
 async function saveOrderEdit(oid){
   const msg=document.getElementById("oe-msg-"+oid); const g=id=>(document.getElementById(id+"-"+oid)||{}).value;
   const fail=t=>{if(msg){msg.textContent="✗ "+t;msg.style.color="#C0392B";}};
+  const end=t=>String(t||"").replace(/[.\s]+$/,"")+".";
+  const o=orders.find(q=>q.orderId===oid); if(!o)return fail("This order isn't loaded any more. Refresh and try again.");
   const items=_oeItems(oid);
   if(!items.length)return fail("An order needs at least one item.");
   for(const i of items){if(!i.name)return fail("Pick a product for every item line.");if(!(i.qty>=1))return fail(`Quantity for ${i.name} must be at least 1.`);if(!(i.price>=0))return fail(`Enter a price for ${i.name}.`);}
   if(!_adminPw)return fail("Admin session expired — refresh and log in again.");
-  const updates={name:g("oe-name").trim(),phone:g("oe-phone").trim(),address:g("oe-addr").trim(),pincode:g("oe-pin").trim(),
-    channel:g("oe-ch"),paymentMode:g("oe-pay"),items,amountPaidOnline:g("oe-paid"),codDue:g("oe-due"),total:Number(g("oe-total"))||0};
+  const updates=_oeChanges(o,{name:g("oe-name"),phone:g("oe-phone"),address:g("oe-addr"),pincode:g("oe-pin"),
+    channel:g("oe-ch"),paymentMode:g("oe-pay"),items,amountPaidOnline:g("oe-paid"),codDue:g("oe-due"),total:g("oe-total")});
+  // The sale date: store / WhatsApp / Instagram orders only, through log-sale (same rules as the server)
+  const whenEl=document.getElementById("oe-when-"+oid); let soldMs=null;
+  if(whenEl&&whenEl.value!==whenEl.defaultValue){
+    soldMs=_istParseInput(whenEl.value); const err=_soldAtError(soldMs); if(err)return fail(err);
+    const entered=o.loggedAt||o.placedAt;
+    if(soldMs>entered+_SOLD_SLACK_MS)return fail("A sale can't be dated after it was logged ("+_fmtWhen(entered,true)+").");
+  }
+  if(soldMs==null&&!Object.keys(updates).length)return fail("Nothing changed.");
   if(msg){msg.textContent="Saving…";msg.style.color="";}
-  try{
-    const r=await fetch(SB_FN_BASE+"admin-orders",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY},body:JSON.stringify({password:_adminPw,action:"update",orderId:oid,updates})});
-    const d=await r.json(); if(d.error)throw new Error(d.error);
-    const x=d.order, o=orders.find(q=>q.orderId===oid);
-    if(o&&x)Object.assign(o,{name:x.customer_name,phone:x.phone,addr:x.address,pin:x.pincode,items:x.items||[],total:x.total,paymentMode:x.payment_mode||"prepaid",amountPaidOnline:x.amount_paid_online,codDue:x.cod_due,channel:x.channel});
+  const keep=()=>{   // list order and cache follow the saved data
+    if(soldMs!=null)orders.sort((a,b)=>b.placedAt-a.placedAt);   // newest sale first, as the server lists them
     _woCache={};   // customer summaries may have changed
     try{localStorage.setItem("ds_orders",JSON.stringify(orders));}catch(e){}
-    rnAdmOrders(); showToast("✓ Order "+oid+" updated",true);
-  }catch(e){fail(e.message||"Could not save. Try again.");}
+  };
+  let dated="";
+  if(soldMs!=null){
+    try{
+      const r=await fetch(SB_FN_BASE+"log-sale",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY,"Authorization":"Bearer "+SB_APIKEY},
+        body:JSON.stringify({action:"redate",password:_adminPw,orderId:oid,soldAt:new Date(soldMs).toISOString()})});
+      const d=await r.json(); if(d.error)throw new Error(d.error);
+      if(!r.ok||!d.placed_at)throw new Error(d.message||("The server did not confirm the new date (HTTP "+r.status+")"));
+      _oeApplyDates(o,d);
+      whenEl.defaultValue=_istInputValue(o.placedAt);   // a retry must not move it again
+      dated="Date set to "+_fmtWhen(o.placedAt,true)+".";
+    }catch(e){return fail(end(e.message||"Could not change the date")+" Nothing was saved.");}
+  }
+  if(Object.keys(updates).length){
+    try{
+      const r=await fetch(SB_FN_BASE+"admin-orders",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY},body:JSON.stringify({password:_adminPw,action:"update",orderId:oid,updates})});
+      const d=await r.json(); if(d.error)throw new Error(d.error);
+      const x=d.order;
+      if(o&&x)Object.assign(o,{name:x.customer_name,phone:x.phone,addr:x.address,pin:x.pincode,items:x.items||[],total:x.total,paymentMode:x.payment_mode||"prepaid",amountPaidOnline:x.amount_paid_online,codDue:x.cod_due,channel:x.channel});
+      if(x)_oeApplyDates(o,x);
+    }catch(e){
+      if(!dated)return fail(e.message||"Could not save. Try again.");
+      keep(); return fail(dated+" The other changes didn't save: "+end(e.message||"try again"));
+    }
+  }
+  keep(); rnAdmOrders(); showToast("✓ Order "+oid+" updated"+(dated?" · "+dated:""),true);
 }
 async function lookupCustomer(){
   const phone=(document.getElementById("ch-phone")||{}).value||"";
