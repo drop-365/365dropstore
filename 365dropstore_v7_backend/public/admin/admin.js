@@ -2353,7 +2353,7 @@ function renderDashboard(){
   if(prodEl){
     const rows=Object.keys(byProd).sort((a,b)=>byProd[b].units-byProd[a].units).slice(0,10);
     prodEl.innerHTML=rows.length?rows.map((name,i)=>`<div class="sfd-row">
-      <span><span class="off" style="margin-right:8px">${String(i+1).padStart(2,"0")}</span>${name}</span>
+      <span><span class="off" style="margin-right:8px">${String(i+1).padStart(2,"0")}</span>${_dspEsc(name)}</span>
       <span><b>${byProd[name].units}</b> <span class="off">units</span> &middot; ${inr(byProd[name].rev)}</span></div>`).join("")
       :'<p style="color:#8A8683;font-size:12.5px">No sales in this range.</p>';
   }
@@ -2559,10 +2559,10 @@ function rnAdmOrders(){
     const repeatBadge=hist.length>1?`<button class="rep-badge" onclick="showCustomerHistory('${_normPhone(o.phone)}')" title="See this customer's full history">↩ Order ${nth} of ${hist.length}</button>`:"";
     const itemsHtml=(o.items||[]).map(i=>{
       const attrs=[i.size,i.color].filter(Boolean).join(", ");
-      return `${i.name}${attrs?" ("+attrs+")":""} x${i.qty} — ${inr(i.price*i.qty)}`;
+      return `${_dspEsc(i.name)}${attrs?" ("+_dspEsc(attrs)+")":""} x${_dspEsc(i.qty)} — ${inr(i.price*i.qty)}`;
     }).join("<br>");
     const when=new Date(o.placedAt).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
-    const waLink=`https://wa.me/91${o.phone}`;
+    const waLink=`https://wa.me/91${_normPhone(o.phone)}`;   // digits only, so it cannot break out of the href
     return`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
         <div>
@@ -2581,12 +2581,12 @@ function rnAdmOrders(){
         ${invoiceAllowed(o)?`<button class="tb" onclick="openInvoice('${o.orderId}')" title="Open a printable invoice for this order">🧾 Invoice</button>`:""}
         <button class="tb tb-del" onclick="deleteOrder('${o.orderId}')" title="Delete this order permanently" style="margin-left:6px">Delete</button>
       </div>
-      <div style="margin-top:10px;font-size:13.5px;color:var(--white);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><a class="lf-name-link" onclick="lfOpen('${o.orderId}')" title="Open in Customer Lifeline">${o.name}</a> · <a href="${waLink}" target="_blank" rel="noopener" style="color:#2980B9">${o.phone}</a> ${repeatBadge}<button class="tb lf-open" onclick="lfOpen('${o.orderId}')">🔎 Lifeline</button></div>
+      <div style="margin-top:10px;font-size:13.5px;color:var(--white);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><a class="lf-name-link" onclick="lfOpen('${o.orderId}')" title="Open in Customer Lifeline">${_dspEsc(o.name)}</a> · <a href="${waLink}" target="_blank" rel="noopener" style="color:#2980B9">${_dspEsc(o.phone)}</a> ${repeatBadge}<button class="tb lf-open" onclick="lfOpen('${o.orderId}')">🔎 Lifeline</button></div>
       <div id="ord-edit-${o.orderId}" class="oe-box" style="display:none"></div>
-      <div style="font-size:13px;color:var(--off);margin-top:2px">${o.addr} — ${o.pin}</div>
+      <div style="font-size:13px;color:var(--off);margin-top:2px">${_dspEsc(o.addr)} — ${_dspEsc(o.pin)}</div>
       <div style="font-size:13px;color:var(--off);margin-top:8px;line-height:1.6">${itemsHtml}</div>
       <div style="margin-top:8px;font-weight:700;color:var(--white)">Total: ${inr(o.total)}</div>
-      ${o.trackingId?`<div style="margin-top:6px;font-size:12.5px;color:#2980B9">📦 ${o.courierPartner} · AWB ${o.trackingId}</div>`:""}${o.courierOrderId?`<div style="margin-top:3px;font-size:11.5px;color:var(--off)">🔒 Courier order ID (internal): <b>${o.courierOrderId}</b></div>`:""}${_shipWaBtns(o)}
+      ${o.trackingId?`<div style="margin-top:6px;font-size:12.5px;color:#2980B9">📦 ${_dspEsc(o.courierPartner)} · AWB ${_dspEsc(o.trackingId)}</div>`:""}${o.courierOrderId?`<div style="margin-top:3px;font-size:11.5px;color:var(--off)">🔒 Courier order ID (internal): <b>${_dspEsc(o.courierOrderId)}</b></div>`:""}${_shipWaBtns(o)}
       <div id="trk-editor-${o.orderId}" style="display:none;margin-top:10px;padding:12px;background:var(--bg2,rgba(0,0,0,.03));border-radius:8px;border:1px solid var(--line)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="trk-courier-${o.orderId}" style="flex:1;min-width:130px">
@@ -3460,14 +3460,14 @@ async function lookupCustomer(){
     if(data.error)throw new Error(data.error);
     if(!data.orders.length){resultEl.innerHTML='<p style="color:var(--off);font-size:13px">No orders found for that phone/name.</p>';return;}
     const s=data.summary;
-    const chanStr=Object.entries(s.channels).map(([c,n])=>`${c}: ${n}`).join(" · ");
+    const chanStr=Object.entries(s.channels).map(([c,n])=>`${_dspEsc(c)}: ${_dspEsc(n)}`).join(" · ");
     const rowsHtml=data.orders.map(o=>{
       const when=new Date(o.placed_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-      const items=(o.items||[]).map(i=>`${i.name}${i.size?" ("+i.size+")":""} x${i.qty}`).join(", ");
+      const items=(o.items||[]).map(i=>`${_dspEsc(i.name)}${i.size?" ("+_dspEsc(i.size)+")":""} x${_dspEsc(i.qty)}`).join(", ");
       return `<div style="padding:8px 0;border-top:1px solid var(--line);font-size:12.5px">
-        <div style="display:flex;justify-content:space-between"><b>${o.order_id}</b><span style="color:var(--off)">${when}</span></div>
+        <div style="display:flex;justify-content:space-between"><b>${_dspEsc(o.order_id)}</b><span style="color:var(--off)">${when}</span></div>
         <div style="color:var(--off);margin-top:2px">${items||"—"}</div>
-        <div style="margin-top:2px"><b>${inr(o.total)}</b> · ${o.status}${o.tracking_id?` · 📦 ${o.tracking_id}`:""}</div>
+        <div style="margin-top:2px"><b>${inr(o.total)}</b> · ${_dspEsc(o.status)}${o.tracking_id?` · 📦 ${_dspEsc(o.tracking_id)}`:""}</div>
       </div>`;
     }).join("");
     resultEl.innerHTML=`<div style="padding:12px;background:var(--bg2,rgba(0,0,0,.03));border-radius:8px">
@@ -3480,7 +3480,7 @@ async function lookupCustomer(){
       ${rowsHtml}
     </div>`;
   }catch(e){
-    resultEl.innerHTML=`<p style="color:#C0392B;font-size:13px">${e.message}</p>`;
+    resultEl.innerHTML=`<p style="color:#C0392B;font-size:13px">${_dspEsc(e.message)}</p>`;
   }
 }
 function deleteOrder(orderId){
