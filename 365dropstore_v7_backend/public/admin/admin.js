@@ -1684,6 +1684,7 @@ async function loadOrdersFromSupabase(){
       trackingId:o.tracking_id||"",
       courierPartner:o.courier_partner||"",
       courierOrderId:o.courier_order_id||"",
+      paymentId:o.payment_id||"",   // shown on the invoice
       email:o.email||"",
       channel:o.channel
     }));
@@ -2436,6 +2437,106 @@ function _filteredOrders(){
     return true;
   });
 }
+/* ── Invoices ───────────────────────────────────────────────────────────
+   One printable invoice per order, built only from the order as it is
+   recorded here. There is deliberately no blank invoice to type into: an
+   invoice that matches an order, a payment and the stock that left is the
+   proof Razorpay asks for, and one that matches nothing is worse than none.
+
+   Number: "INV-" + the order id, so it is unique, never reused, and the same
+   every time it is printed. Date: the day the order was recorded, in IST.
+   Nothing in admin can change either. No GST lines: the founder has chosen
+   not to show GST on the site or on invoices. */
+const INV_SELLER={name:"365 Drop Store",street:"E-42/2A Subhash Vihar",city:"Delhi 110053",
+  phone:"+91 99909 05969",web:"365dropstore.com"};   // as the site's structured data publishes it
+const INV_CH={website:"Ordered online",whatsapp:"Ordered on WhatsApp",instagram:"Ordered on Instagram",walkin:"Bought in store"};
+function invoiceNumber(o){return "INV-"+String((o&&o.orderId)||"");}
+function invoiceAllowed(o){return !!o&&!["cancelled","failed"].includes(o.status);}
+function invoiceDate(ms){
+  // placed_at is stored in UTC; an order at 1 a.m. IST must not print as the day before
+  return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
+}
+function invoiceHtml(o){
+  const e=plEsc, money=n=>inr(Math.round(Number(n)||0));
+  const items=o.items||[];
+  const goods=items.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||1),0);
+  const total=Number(o.total)||goods;
+  const diff=Math.round(total-goods);   // the COD charge is not stored; it is the total less the items
+  const rows=items.map((i,n)=>{const q=Number(i.qty)||1,pr=Number(i.price)||0;
+    return `<tr><td>${n+1}</td><td>${e(i.name)}${i.color?`<span class="sub">${e(i.color)}</span>`:""}</td>`+
+      `<td class="c">${e(i.size||"—")}</td><td class="c">${q}</td><td class="r">${money(pr)}</td><td class="r">${money(pr*q)}</td></tr>`;}).join("");
+  const sum=[`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`];
+  if(diff>0)sum.push(`<tr><td>COD charge</td><td class="r">${money(diff)}</td></tr>`);
+  if(diff<0)sum.push(`<tr><td>Discount</td><td class="r">− ${money(-diff)}</td></tr>`);
+  sum.push(`<tr class="tot"><td>Total</td><td class="r">${money(total)}</td></tr>`);
+  const pm=o.paymentMode||"prepaid", online=Number(o.amountPaidOnline)||0, due=Number(o.codDue)||0;
+  const ref=o.paymentId?`<span class="sub">Razorpay ${e(o.paymentId)}</span>`:"";
+  const pay=[];
+  if(pm==="partial_cod"){pay.push(["Paid online (advance)"+ref,online]);pay.push(["Cash on delivery",due||Math.max(0,total-online)]);}
+  else if(pm==="cod")pay.push(["Cash on delivery",due||total]);
+  else if(pm==="cash")pay.push(["Paid in cash",total]);
+  else if(pm==="upi")pay.push(["Paid by UPI"+ref,online||total]);
+  else if(pm==="card")pay.push(["Paid by card"+ref,online||total]);
+  else if(pm==="bank")pay.push(["Paid by bank transfer"+ref,online||total]);
+  else pay.push(["Paid online"+ref,online||total]);
+  const no=e(invoiceNumber(o)), date=e(invoiceDate(o.placedAt)), S=INV_SELLER;
+  const addr=[o.addr,o.pin].filter(x=>String(x||"").trim()).map(e).join(", ");
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice ${no} · 365 Drop Store</title>
+<style>
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f2;color:#111;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.sheet{max-width:780px;margin:24px auto 16px;background:#fff;padding-bottom:28px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.bar{background:#111;color:#fff;padding:22px 32px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.brand{font-size:20px;font-weight:800;letter-spacing:3px}
+.tag{color:#d44;font-size:10.5px;letter-spacing:2px;margin-top:4px}
+.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}
+.meta{display:flex;gap:24px;padding:22px 32px 6px;flex-wrap:wrap}.meta>div{flex:1;min-width:180px}
+.lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:4px}
+table{border-collapse:collapse}
+.items{margin:16px 32px 0;width:calc(100% - 64px)}
+.items th{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#666;text-align:left;border-bottom:2px solid #111;padding:8px 6px}
+.items td{padding:10px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+.items th.c,.c{text-align:center}.items th.r,.r{text-align:right;white-space:nowrap}
+.sub{display:block;color:#666;font-size:12px}
+.sum{display:flex;justify-content:flex-end;padding:14px 32px 0}.sum table{width:300px}.sum td{padding:6px}
+.sum .tot td{border-top:2px solid #111;font-weight:800;font-size:16px;padding-top:10px}
+.pay{margin:22px 32px 0;padding:12px 16px;border:1px solid #e5e5e5;border-radius:6px}.pay table{width:100%}.pay td{padding:4px 0;vertical-align:top}
+.foot{margin:26px 32px 0;color:#666;font-size:12px;text-align:center}
+.noprint{display:block;margin:0 auto 28px;padding:11px 26px;background:#111;color:#fff;border:0;border-radius:6px;font-weight:700;letter-spacing:1px;cursor:pointer}
+@media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}.noprint{display:none}
+  .bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="sheet">
+ <div class="bar"><div><div class="brand">365 DROP STORE</div><div class="tag">CLOTHING OR NOTHING</div></div>
+  <div class="doc"><b>INVOICE</b>${no}<br>${date}</div></div>
+ <div class="meta">
+  <div><div class="lbl">From</div><b>${e(S.name)}</b><br>${e(S.street)}<br>${e(S.city)}<br>${e(S.phone)}<br>${e(S.web)}</div>
+  <div><div class="lbl">Bill to</div><b>${e(o.name||"Walk-in customer")}</b>${o.phone?`<br>${e(o.phone)}`:""}${addr?`<br>${addr}`:""}</div>
+  <div><div class="lbl">Order</div><b>${e(o.orderId)}</b><br>${e(INV_CH[o.channel]||"Ordered online")}<br>${date}</div>
+ </div>
+ <table class="items"><thead><tr><th>#</th><th>Item</th><th class="c">Size</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+ <tbody>${rows}</tbody></table>
+ <div class="sum"><table>${sum.join("")}</table></div>
+ <div class="pay"><div class="lbl">Payment</div><table>${pay.map(([l,a])=>`<tr><td>${l}</td><td class="r">${money(a)}</td></tr>`).join("")}</table></div>
+ <div class="foot">Thank you for shopping with 365 Drop Store.<br>Questions? WhatsApp us at 9990905969.</div>
+</div>
+<button class="noprint" onclick="window.print()">Print / Save as PDF</button>
+</body></html>`;
+}
+/* Opens the invoice in its own tab, where Print or Save as PDF works as normal.
+   Refuses anything that is not a live order in the list: no order, no invoice. */
+function openInvoice(orderId){
+  const o=(orders||[]).find(x=>x.orderId===orderId);
+  if(!o){showToast("No order "+orderId+" in the list. Refresh the orders and try again.",false);return;}
+  if(!invoiceAllowed(o)){showToast("Order "+orderId+" is "+o.status+", so it has no invoice.",false);return;}
+  const url=URL.createObjectURL(new Blob([invoiceHtml(o)],{type:"text/html;charset=utf-8"}));
+  const w=window.open(url,"_blank");
+  if(!w){URL.revokeObjectURL(url);showToast("Your browser blocked the invoice tab. Allow pop-ups for this page, then press Invoice again.",false);return;}
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function rnAdmOrders(){
   const filtered=_filteredOrders();
   document.getElementById("ocnt").textContent=filtered.length===orders.length
@@ -2477,6 +2578,7 @@ function rnAdmOrders(){
         </select>
         <button class="tb" onclick="toggleTrackingEditor('${o.orderId}')" title="Add or edit courier tracking">${o.trackingId?"✎ Tracking":"+ Tracking"}</button>
         <button class="tb" onclick="toggleOrderEditor('${o.orderId}')" title="Edit customer, items or amounts">✎ Edit</button>
+        ${invoiceAllowed(o)?`<button class="tb" onclick="openInvoice('${o.orderId}')" title="Open a printable invoice for this order">🧾 Invoice</button>`:""}
         <button class="tb tb-del" onclick="deleteOrder('${o.orderId}')" title="Delete this order permanently" style="margin-left:6px">Delete</button>
       </div>
       <div style="margin-top:10px;font-size:13.5px;color:var(--white);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><a class="lf-name-link" onclick="lfOpen('${o.orderId}')" title="Open in Customer Lifeline">${o.name}</a> · <a href="${waLink}" target="_blank" rel="noopener" style="color:#2980B9">${o.phone}</a> ${repeatBadge}<button class="tb lf-open" onclick="lfOpen('${o.orderId}')">🔎 Lifeline</button></div>
