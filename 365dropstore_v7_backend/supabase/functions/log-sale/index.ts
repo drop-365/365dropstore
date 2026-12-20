@@ -1,5 +1,12 @@
 // Supabase Edge Function: log-sale
 //
+// v11: "log" takes soldAt, the moment the sale really happened (any past date
+//      and time; blank = now), for sales logged late. New "redate" action
+//      moves a store / WhatsApp / Instagram sale to another past moment.
+//      Website orders keep their checkout time. The orders table stamps when
+//      each order was really logged and changed (trigger orders_stamps), and
+//      the invoice prints those stamps, so a late entry always shows.
+//
 // v6: saves the real delivery address when the admin form sends one
 //     (returning customers get it auto-filled from their last order).
 //
@@ -9,6 +16,7 @@
 //     the website checkout (strip non-digits, drop a leading "91" or "0").
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { LIVE_STATUSES, OFFLINE_SOURCES, parseSoldAt, redateRefusal } from "./sold_at.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -94,6 +102,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "log") {
+      const soldAt = parseSoldAt(body.soldAt, Date.now());
+      if (soldAt.error) return json({ error: soldAt.error }, 400);
+
       const rawLines: Array<Record<string, unknown>> = Array.isArray(body.items) && body.items.length
         ? body.items
         : [{ productId: body.productId, size: body.size, qty: body.qty, total: body.total }];
@@ -134,13 +145,7 @@ Deno.serve(async (req: Request) => {
       const orderId = prefix + "-" + Date.now().toString(36).toUpperCase()
         + Math.random().toString(36).slice(2, 5).toUpperCase();
 
-      let placedAt = new Date().toISOString();
-      if (body.placedAt && /^\d{4}-\d{2}-\d{2}$/.test(body.placedAt)) {
-        const today = new Date().toISOString().slice(0, 10);
-        placedAt = body.placedAt === today
-          ? new Date().toISOString()
-          : new Date(body.placedAt + "T12:00:00+05:30").toISOString();
-      }
+      const placedAt = soldAt.iso || new Date().toISOString();
 
       const { error } = await sb.from("orders").insert({
         order_id: orderId,
@@ -158,7 +163,37 @@ Deno.serve(async (req: Request) => {
       });
       if (error) return json({ error: "Insert failed: " + error.message }, 500);
 
-      return json({ ok: true, order_id: orderId, items_logged: lineItems.length, total });
+      return json({ ok: true, order_id: orderId, items_logged: lineItems.length, total, placed_at: placedAt });
+    }
+
+    if (body.action === "redate") {
+      // Move a store / WhatsApp / Instagram sale to the moment it really happened.
+      // The trigger stamps changed_at, so the invoice says the date was changed.
+      const orderId = String(body.orderId || "").trim();
+      if (!orderId) return json({ error: "Which order?" }, 400);
+      const soldAt = parseSoldAt(body.soldAt, Date.now());
+      if (soldAt.error) return json({ error: soldAt.error }, 400);
+      if (!soldAt.iso) return json({ error: "Pick the date and time of the sale" }, 400);
+
+      const { data: found, error: readErr } = await sb
+        .from("orders").select("order_id,source,status,placed_at,logged_at").eq("order_id", orderId).maybeSingle();
+      if (readErr) return json({ error: "Could not read the order: " + readErr.message }, 500);
+      if (!found) return json({ error: "No order " + orderId }, 404);
+      const refusal = redateRefusal(found, soldAt.iso);
+      if (refusal) return json({ error: refusal }, 400);
+
+      // The same source and status rules again inside the write, so an order
+      // cancelled between the read above and this save is not moved.
+      const { data: saved, error: saveErr } = await sb
+        .from("orders").update({ placed_at: soldAt.iso }).eq("order_id", orderId)
+        .in("source", [...OFFLINE_SOURCES]).in("status", [...LIVE_STATUSES])
+        .select("placed_at,logged_at,changed_at").maybeSingle();
+      if (saveErr) return json({ error: "Could not change the date: " + saveErr.message }, 500);
+      if (!saved) return json({ error: "The order changed while saving. Reload and try again" }, 409);
+      return json({
+        ok: true, order_id: orderId,
+        placed_at: saved.placed_at, logged_at: saved.logged_at, changed_at: saved.changed_at,
+      });
     }
 
     return json({ error: "Unknown action" }, 400);
