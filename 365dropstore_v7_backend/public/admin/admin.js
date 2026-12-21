@@ -2530,12 +2530,18 @@ function invoiceHtml(o){
   const rows=items.map((i,n)=>{const q=Number(i.qty)||1,pr=Number(i.price)||0;
     return `<tr><td>${n+1}</td><td>${e(i.name)}${i.color?`<span class="sub">${e(i.color)}</span>`:""}</td>`+
       `<td class="c">${e(i.size||"—")}</td><td class="c">${q}</td><td class="r">${money(pr)}</td><td class="r">${money(pr*q)}</td></tr>`;}).join("");
-  // The items table now totals itself, so "Items" would just repeat it: keep that line
-  // only when a COD charge or discount makes the total differ from the goods.
-  const sum=diff?[`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`]:[];
-  if(diff>0)sum.push(`<tr><td>COD charge</td><td class="r">${money(diff)}</td></tr>`);
-  if(diff<0)sum.push(`<tr><td>Discount</td><td class="r">− ${money(-diff)}</td></tr>`);
-  sum.push(`<tr class="tot"><td>Total</td><td class="r">${money(total)}</td></tr>`);
+  // The items table totals itself, so on an ordinary bill a summary block holding only
+  // a Total prints the same figure twice, one line under the other. Build the block only
+  // when a COD charge or a discount makes the total differ from the goods — the case that
+  // actually needs breaking down. Otherwise the table's own Total is the whole story.
+  const sum=[];
+  if(diff){
+    sum.push(`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`);
+    sum.push(diff>0
+      ?`<tr><td>COD charge</td><td class="r">${money(diff)}</td></tr>`
+      :`<tr><td>Discount</td><td class="r">− ${money(-diff)}</td></tr>`);
+    sum.push(`<tr class="tot"><td>Total</td><td class="r">${money(total)}</td></tr>`);
+  }
   const pm=o.paymentMode||"prepaid", online=Number(o.amountPaidOnline)||0, due=Number(o.codDue)||0;
   const ref=o.paymentId?`<span class="sub">Razorpay ${e(o.paymentId)}</span>`:"";
   const pay=[];
@@ -2595,7 +2601,7 @@ table{border-collapse:collapse}
  <table class="items"><thead><tr><th>#</th><th>Item</th><th class="c">Size</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
  <tbody>${rows}</tbody>
  <tfoot><tr><td></td><td class="r">Total</td><td></td><td class="c">${qty} NOS</td><td></td><td class="r">${money(goods)}</td></tr></tfoot></table>
- <div class="sum"><table>${sum.join("")}</table></div>
+ ${sum.length?`<div class="sum"><table>${sum.join("")}</table></div>`:""}
  <div class="words"><div class="lbl">Amount chargeable (in words)</div><b>${e(amountInWords(total))}</b></div>
  <div class="pay"><div class="lbl">Payment</div><table>${pay.map(([l,a])=>`<tr><td>${l}</td><td class="r">${money(a)}</td></tr>`).join("")}</table></div>
  <div class="decl">
