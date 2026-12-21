@@ -2489,10 +2489,6 @@ const INV_SELLER={name:"365 Drop Store",street:"E-42/2A Subhash Vihar",city:"Del
 const INV_CH={website:"Ordered online",whatsapp:"Ordered on WhatsApp",instagram:"Ordered on Instagram",walkin:"Bought in store"};
 function invoiceNumber(o){return "INV-"+String((o&&o.orderId)||"");}
 function invoiceAllowed(o){return !!o&&!["cancelled","failed"].includes(o.status);}
-function invoiceDate(ms){
-  // placed_at is stored in UTC; an order at 1 a.m. IST must not print as the day before
-  return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
-}
 function invoiceWhen(ms){return _fmtWhen(ms,true);}   // "19 Dec 2026, 6:30 pm", India time
 // Amount in words for the invoice, Indian numbering: 21000 → "INR Twenty One Thousand Only",
 // 1250000 → "INR Twelve Lakh Fifty Thousand Only". Paise are printed only when there are any.
@@ -2546,8 +2542,8 @@ function invoiceHtml(o){
   else if(pm==="bank")pay.push(["Paid by bank transfer"+ref,online||total]);
   else pay.push(["Paid online"+ref,online||total]);
   const no=e(invoiceNumber(o)), date=e(invoiceWhen(o.placedAt)), S=INV_SELLER;
-  // Entered or changed on a later day than the sale: printed under the date, never hidden
-  const dated=_datedNotes(o).map(([k,ms])=>k+" "+e(invoiceDate(ms))).join(" · ");
+  // When the sale was entered or last edited is our bookkeeping, not the customer's:
+  // the Orders list still shows it on the card (_datedNotes), the invoice does not.
   const addr=[o.addr,o.pin].filter(x=>String(x||"").trim()).map(e).join(", ");
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2560,7 +2556,7 @@ body{margin:0;background:#f2f2f2;color:#111;font:14px/1.5 -apple-system,BlinkMac
 .bar{background:#111;color:#fff;padding:22px 32px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .brand{font-size:20px;font-weight:800;letter-spacing:3px}
 .tag{color:#d44;font-size:10.5px;letter-spacing:2px;margin-top:4px}
-.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}.doc .dated{display:block;margin-top:3px;font-size:10.5px;color:#e8c07a}
+.doc{text-align:right;font-size:12px;color:#bbb}.doc b{display:block;color:#fff;font-size:18px;letter-spacing:3px}
 .meta{display:flex;gap:24px;padding:22px 32px 6px;flex-wrap:wrap}.meta>div{flex:1;min-width:180px}
 .lbl{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:4px}
 table{border-collapse:collapse}
@@ -2585,7 +2581,7 @@ table{border-collapse:collapse}
 </style></head><body>
 <div class="sheet">
  <div class="bar"><div><div class="brand">365 DROP STORE</div><div class="tag">CLOTHING OR NOTHING</div></div>
-  <div class="doc"><b>INVOICE</b>${no}<br>${date}${dated?`<span class="dated">${dated}</span>`:""}</div></div>
+  <div class="doc"><b>INVOICE</b>${no}<br>${date}</div></div>
  <div class="meta">
   <div><div class="lbl">From</div><b>${e(S.name)}</b><br>${e(S.street)}<br>${e(S.city)}<br>${e(S.phone)}<br>${e(S.web)}</div>
   <div><div class="lbl">Bill to</div><b>${e(o.name||"Walk-in customer")}</b>${o.phone?`<br>${e(o.phone)}`:""}${addr?`<br>${addr}`:""}</div>
