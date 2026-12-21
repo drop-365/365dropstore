@@ -2494,16 +2494,44 @@ function invoiceDate(ms){
   return new Date(ms).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
 }
 function invoiceWhen(ms){return _fmtWhen(ms,true);}   // "19 Dec 2026, 6:30 pm", India time
+// Amount in words for the invoice, Indian numbering: 21000 → "INR Twenty One Thousand Only",
+// 1250000 → "INR Twelve Lakh Fifty Thousand Only". Paise are printed only when there are any.
+const _INW_ONES=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve",
+  "Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+const _INW_TENS=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+function _inwUnder100(n){return n<20?_INW_ONES[n]:_INW_TENS[Math.floor(n/10)]+(n%10?" "+_INW_ONES[n%10]:"");}
+function _inwWhole(n){   // 1 … 99,99,99,999
+  if(n<=0)return "";
+  const out=[], cr=Math.floor(n/10000000); n%=10000000;
+  const lk=Math.floor(n/100000); n%=100000;
+  const th=Math.floor(n/1000); n%=1000;
+  const hu=Math.floor(n/100); n%=100;
+  if(cr)out.push(_inwWhole(cr)+" Crore");          // 123 crore reads "One Hundred Twenty Three Crore"
+  if(lk)out.push(_inwUnder100(lk)+" Lakh");
+  if(th)out.push(_inwUnder100(th)+" Thousand");
+  if(hu)out.push(_INW_ONES[hu]+" Hundred");
+  if(n)out.push(_inwUnder100(n));
+  return out.join(" ");
+}
+function amountInWords(amount){
+  const v=Number(amount)||0, neg=v<0, abs=Math.round(Math.abs(v)*100)/100;
+  const rupees=Math.floor(abs), paise=Math.round((abs-rupees)*100);
+  return "INR "+(neg?"Minus ":"")+(_inwWhole(rupees)||"Zero")
+    +(paise?" and "+_inwUnder100(paise)+" Paise":"")+" Only";
+}
 function invoiceHtml(o){
   const e=plEsc, money=n=>inr(Math.round(Number(n)||0));
   const items=o.items||[];
   const goods=items.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.qty)||1),0);
   const total=Number(o.total)||goods;
   const diff=Math.round(total-goods);   // the COD charge is not stored; it is the total less the items
+  const qty=items.reduce((s,i)=>s+(Number(i.qty)||1),0);   // pieces on the bill, printed under Qty
   const rows=items.map((i,n)=>{const q=Number(i.qty)||1,pr=Number(i.price)||0;
     return `<tr><td>${n+1}</td><td>${e(i.name)}${i.color?`<span class="sub">${e(i.color)}</span>`:""}</td>`+
       `<td class="c">${e(i.size||"—")}</td><td class="c">${q}</td><td class="r">${money(pr)}</td><td class="r">${money(pr*q)}</td></tr>`;}).join("");
-  const sum=[`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`];
+  // The items table now totals itself, so "Items" would just repeat it: keep that line
+  // only when a COD charge or discount makes the total differ from the goods.
+  const sum=diff?[`<tr><td>Items</td><td class="r">${money(goods)}</td></tr>`]:[];
   if(diff>0)sum.push(`<tr><td>COD charge</td><td class="r">${money(diff)}</td></tr>`);
   if(diff<0)sum.push(`<tr><td>Discount</td><td class="r">− ${money(-diff)}</td></tr>`);
   sum.push(`<tr class="tot"><td>Total</td><td class="r">${money(total)}</td></tr>`);
@@ -2544,6 +2572,12 @@ table{border-collapse:collapse}
 .sum{display:flex;justify-content:flex-end;padding:14px 32px 0}.sum table{width:300px}.sum td{padding:6px}
 .sum .tot td{border-top:2px solid #111;font-weight:800;font-size:16px;padding-top:10px}
 .pay{margin:22px 32px 0;padding:12px 16px;border:1px solid #e5e5e5;border-radius:6px}.pay table{width:100%}.pay td{padding:4px 0;vertical-align:top}
+.items tfoot td{border-top:2px solid #111;border-bottom:0;font-weight:800;padding-top:10px}
+.words{margin:16px 32px 0;padding-top:12px;border-top:1px solid #e5e5e5}
+.words b{display:block;margin-top:3px;font-size:15px}
+.decl{display:flex;gap:28px;align-items:flex-end;margin:24px 32px 0;font-size:11.5px;color:#444;line-height:1.55}
+.decl .d{flex:1;max-width:62%}
+.decl .cg{text-align:right;border-bottom:1px solid #666;padding-bottom:2px;white-space:nowrap}
 .foot{margin:26px 32px 0;color:#666;font-size:12px;text-align:center}
 .noprint{display:block;margin:0 auto 28px;padding:11px 26px;background:#111;color:#fff;border:0;border-radius:6px;font-weight:700;letter-spacing:1px;cursor:pointer}
 @media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}.noprint{display:none}
@@ -2558,9 +2592,15 @@ table{border-collapse:collapse}
   <div><div class="lbl">Order</div><b>${e(o.orderId)}</b><br>${e(INV_CH[o.channel]||"Ordered online")}<br>${date}</div>
  </div>
  <table class="items"><thead><tr><th>#</th><th>Item</th><th class="c">Size</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
- <tbody>${rows}</tbody></table>
+ <tbody>${rows}</tbody>
+ <tfoot><tr><td></td><td class="r">Total</td><td></td><td class="c">${qty} NOS</td><td></td><td class="r">${money(goods)}</td></tr></tfoot></table>
  <div class="sum"><table>${sum.join("")}</table></div>
+ <div class="words"><div class="lbl">Amount chargeable (in words)</div><b>${e(amountInWords(total))}</b></div>
  <div class="pay"><div class="lbl">Payment</div><table>${pay.map(([l,a])=>`<tr><td>${l}</td><td class="r">${money(a)}</td></tr>`).join("")}</table></div>
+ <div class="decl">
+  <div class="d"><div class="lbl">Declaration</div>We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</div>
+  <div class="cg">This is a Computer Generated Invoice</div>
+ </div>
  <div class="foot">Thank you for shopping with 365 Drop Store.<br>Questions? WhatsApp us at 9990905969.</div>
 </div>
 <button class="noprint" onclick="window.print()">Print / Save as PDF</button>
