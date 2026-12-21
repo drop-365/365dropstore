@@ -496,6 +496,7 @@
         <div class="pff"><label>How did they pay?</label>
           <select id="wo-paymode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="cod">COD</option><option value="card">Card</option><option value="bank">Bank Transfer</option></select>
         </div>
+        <div class="pff"><label>Razorpay payment ID <span style="text-transform:none;font-weight:400">(optional — prints on the invoice)</span></label><input type="text" id="wo-rzp" placeholder="pay_ABC123xyz456" autocapitalize="off" autocorrect="off" spellcheck="false"/></div>
         <div class="pff"><label>Customer Name</label><input type="text" id="wo-name" placeholder="Aryan M."/></div>
         <div class="pff"><label>Phone</label><input type="text" id="wo-phone" placeholder="9xxxxxxxxx" inputmode="tel" oninput="woPhoneLookup()"/><div id="wo-cust"></div></div>
         <div class="pff"><label>Pincode <span style="text-transform:none;font-weight:400">(leave blank for a walk-in)</span></label><input type="text" id="wo-pin" inputmode="numeric" maxlength="6" placeholder="110001"/></div>
