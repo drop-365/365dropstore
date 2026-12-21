@@ -3529,20 +3529,28 @@ function oeRecalc(oid){
 // What the order editor actually changed, in admin-orders "update" shape. Only these are
 // sent, so a date, name or address fix never rewrites the items or the money, and an
 // order isn't stamped "changed" for nothing.
+//
+// A field the caller did not supply at all — undefined, meaning that input was not in the
+// page when the form was read — means "leave this one alone", never "clear it". Without
+// this guard a missing input came back undefined, was treated as a blank, and silently
+// wiped the stored value: a pincode, an address or a payment reference could vanish from
+// an order with nothing on screen to say so. An input that IS on the page and empty still
+// clears, which is how a wrong value is meant to come off.
 function _oeChanges(o,f){
   const u={}, t=v=>String(v==null?"":v).trim(), num=v=>(v==null||v==="")?null:Number(v);
   const key=a=>JSON.stringify((a||[]).map(i=>[String(i.id||""),String(i.name||""),String(i.size||"").trim(),String(i.color||""),Number(i.qty)||0,Number(i.price)||0]));
-  if(t(f.name)!==t(o.name))u.name=t(f.name);
-  if(_normPhone(f.phone)!==_normPhone(o.phone))u.phone=t(f.phone);
-  if(t(f.address)!==t(o.addr))u.address=t(f.address);
-  if(t(f.pincode)!==t(o.pin))u.pincode=t(f.pincode);
-  if(f.channel!==(o.channel||"website"))u.channel=f.channel;
-  if(f.paymentMode!==(o.paymentMode||"prepaid"))u.paymentMode=f.paymentMode;
-  if(t(f.paymentId)!==t(o.paymentId))u.paymentId=t(f.paymentId);
-  if(num(f.amountPaidOnline)!==num(o.amountPaidOnline))u.amountPaidOnline=f.amountPaidOnline;
-  if(num(f.codDue)!==num(o.codDue))u.codDue=f.codDue;
-  if(key(f.items)!==key(o.items))u.items=f.items;
-  if(Math.round(Number(f.total)||0)!==Math.round(Number(o.total)||0))u.total=Number(f.total)||0;
+  const sent=k=>f[k]!==undefined;
+  if(sent("name")&&t(f.name)!==t(o.name))u.name=t(f.name);
+  if(sent("phone")&&_normPhone(f.phone)!==_normPhone(o.phone))u.phone=t(f.phone);
+  if(sent("address")&&t(f.address)!==t(o.addr))u.address=t(f.address);
+  if(sent("pincode")&&t(f.pincode)!==t(o.pin))u.pincode=t(f.pincode);
+  if(sent("channel")&&f.channel!==(o.channel||"website"))u.channel=f.channel;
+  if(sent("paymentMode")&&f.paymentMode!==(o.paymentMode||"prepaid"))u.paymentMode=f.paymentMode;
+  if(sent("paymentId")&&t(f.paymentId)!==t(o.paymentId))u.paymentId=t(f.paymentId);
+  if(sent("amountPaidOnline")&&num(f.amountPaidOnline)!==num(o.amountPaidOnline))u.amountPaidOnline=f.amountPaidOnline;
+  if(sent("codDue")&&num(f.codDue)!==num(o.codDue))u.codDue=f.codDue;
+  if(sent("items")&&key(f.items)!==key(o.items))u.items=f.items;
+  if(sent("total")&&Math.round(Number(f.total)||0)!==Math.round(Number(o.total)||0))u.total=Number(f.total)||0;
   return u;
 }
 function _oeApplyDates(o,r){   // from a log-sale or admin-orders reply
@@ -3552,6 +3560,9 @@ function _oeApplyDates(o,r){   // from a log-sale or admin-orders reply
   if(r.source)o.source=r.source;
 }
 async function saveOrderEdit(oid){
+  // g returns undefined when that input is not in the page, and _oeChanges reads undefined
+  // as "leave this field alone". Do not add ||"" here: a blank means "clear it", which is
+  // not what a missing element should ever say.
   const msg=document.getElementById("oe-msg-"+oid); const g=id=>(document.getElementById(id+"-"+oid)||{}).value;
   const fail=t=>{if(msg){msg.textContent="✗ "+t;msg.style.color="#C0392B";}};
   const end=t=>String(t||"").replace(/[.\s]+$/,"")+".";
