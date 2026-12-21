@@ -148,12 +148,34 @@ Deno.serve(async (req) => {
     if (await sha256(password) !== settings.password_hash) return json({ error: "Incorrect password" }, 401);
 
     // ── Real orders: everything the customer actually committed to ──
+    // All of them, however many. One request returns at most the API's "Max rows"
+    // (1,000 by default), so read a page at a time until the counted total is in.
+    // order_id breaks ties, so orders sharing a sale minute keep one fixed order.
+    // A sale logged while we read shifts every older order down a place, which would
+    // otherwise repeat one across the page edge, so an order already held is skipped:
+    // the panel adds up money per order, and one counted twice is worse than one that
+    // waits for the next load.
     if (action === "list") {
-      const { data, error } = await sb.from("orders").select("*")
-        .neq("status", "awaiting_payment")
-        .order("placed_at", { ascending: false }).limit(500);
-      if (error) return json({ error: error.message }, 500);
-      return json({ success: true, orders: data });
+      const PAGE = 1000;
+      const orders: any[] = [];
+      const seen = new Set<string>();
+      let read = 0;   // rows received, not rows kept, or the next page would re-read them
+      for (;;) {
+        const { data, error, count } = await sb.from("orders").select("*", { count: "exact" })
+          .neq("status", "awaiting_payment")
+          .order("placed_at", { ascending: false }).order("order_id", { ascending: false })
+          .range(read, read + PAGE - 1);
+        if (error) return json({ error: error.message }, 500);
+        const page = data ?? [];
+        read += page.length;
+        for (const o of page) {
+          if (seen.has(o.order_id)) continue;
+          seen.add(o.order_id);
+          orders.push(o);
+        }
+        if (!page.length || read >= (count ?? Infinity)) break;
+      }
+      return json({ success: true, orders });
     }
 
     // ── Abandoned checkouts ──────────────────────────────────────
