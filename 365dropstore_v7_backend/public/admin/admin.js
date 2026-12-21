@@ -519,11 +519,8 @@ async function saveWhatsappOrder(){
     delete _woCache[_normPhone(phone)];   // this sale changes their history — never answer this phone from the pre-sale cache again
     wrap.innerHTML="";woAddLine();
     if(typeof loadDispatchStats==="function")loadDispatchStats();
-    if(typeof loadOrdersFromSupabase==="function")loadOrdersFromSupabase().then(listed=>{
-      // The panel lists the newest 500 orders by sale date: say so when an old-dated sale falls outside them.
-      if(listed&&soldMs!=null&&!wrongTime&&msg&&!orders.some(x=>x.orderId===data.order_id))
-        msg.textContent+=" It's older than the newest 500 orders this panel loads, so it won't appear in the list below.";
-    });
+    // The panel loads every order, whatever its date: redraw the list so this sale shows below the form.
+    if(typeof loadOrdersFromSupabase==="function")loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});
   }catch(e){fail(e.message||"Could not reach the logging service. Try again.");}
 }
 const _PAY_FAIL_LABEL={closed:"Closed payment screen",timeout:"UPI timed out",unsupported:"UPI app not supported",funds:"Low balance / limit",pin:"Wrong UPI PIN",bank:"Bank didn't respond",failed:"Payment failed",unknown:"Payment failed"};
@@ -2606,7 +2603,7 @@ function rnAdmOrders(){
     }).join("<br>");
     const yr=ms=>_istDay(ms).slice(0,4);
     const when=_fmtWhen(o.placedAt,yr(o.placedAt)!==yr(Date.now()))+_datedNotes(o).map(([k,ms])=>
-      ` <span style="color:#8A5100;font-weight:600" title="${k==="logged"?"Entered":"Date, items, amount or customer changed"} on ${_fmtWhen(ms,true)}">· ${k} ${_fmtDay(ms,yr(ms)!==yr(o.placedAt))}</span>`).join("");
+      ` <span style="color:var(--lf-warn);font-weight:600" title="${k==="logged"?"Entered":"Date, items, amount or customer changed"} on ${_fmtWhen(ms,true)}">· ${k} ${_fmtDay(ms,yr(ms)!==yr(o.placedAt))}</span>`).join("");
     const waLink=`https://wa.me/91${_normPhone(o.phone)}`;   // digits only, so it cannot break out of the href
     return`<div style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
