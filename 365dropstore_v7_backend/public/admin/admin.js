@@ -449,6 +449,9 @@ function woRecalcTotal(){
    the order card and the invoice show those whenever they fall on a later day
    than the sale, so a late entry or a later change is never hidden. */
 const _IST_MS=5.5*3600e3, _SOLD_SLACK_MS=5*60*1000, _SOLD_EARLIEST=Date.UTC(2000,0,1);
+// A payment reference the customer may read off their invoice. The same shape the
+// log-sale and admin-orders functions accept, so the panel says no before the server does.
+const _RZP_RE=/^[A-Za-z0-9_-]{6,40}$/;
 const _OFFLINE_SRC=["store","whatsapp","instagram"], _LIVE_ST=["pending","confirmed","fulfilled"];
 function _istInputValue(ms){const d=new Date(ms+_IST_MS);return isNaN(d)?"":d.toISOString().slice(0,16);}   // value for <input type="datetime-local">
 function _istParseInput(v){return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v||"")?Date.parse(v+":00+05:30"):NaN;}
@@ -474,9 +477,11 @@ async function saveWhatsappOrder(){
   const g=id=>(document.getElementById(id)||{}).value||"";
   const name=g("wo-name").trim(), phone=g("wo-phone").trim(), pin=g("wo-pin").trim(), address=g("wo-addr").trim();
   const channel=g("wo-channel")||"whatsapp", paymentMode=g("wo-paymode")||"cash";
+  const paymentId=g("wo-rzp").trim();   // Razorpay reference, optional; prints on the invoice
   function fail(t){if(msg){msg.textContent="\u2717 "+t;msg.style.color="#C0392B";}}
   if(!name)return fail("Customer name is required.");
   if(pin&&!/^[1-9][0-9]{5}$/.test(pin))return fail("Pincode must be 6 digits and not start with 0.");
+  if(paymentId&&!_RZP_RE.test(paymentId))return fail("Payment ID must be 6\u201340 letters, digits, - or _.");
   const whenV=g("wo-when"); let soldMs=null;   // blank = the sale is happening now
   if(whenV){soldMs=_istParseInput(whenV);const err=_soldAtError(soldMs);if(err)return fail(err);}
   if(!_adminPw)return fail("Admin session expired — refresh and log in again.");
@@ -501,7 +506,7 @@ async function saveWhatsappOrder(){
     const res=await fetch(SB_FN_BASE+"log-sale",{
       method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY,"Authorization":"Bearer "+SB_APIKEY},
       body:JSON.stringify({action:"log",password:_adminPw,items,
-        channel,paymentMode,customerName:name,phone,pincode:pin,address,soldAt:soldMs!=null?new Date(soldMs).toISOString():undefined})
+        channel,paymentMode,paymentId,customerName:name,phone,pincode:pin,address,soldAt:soldMs!=null?new Date(soldMs).toISOString():undefined})
     });
     const data=await res.json();
     if(data.error)throw new Error(data.error);
@@ -514,7 +519,7 @@ async function saveWhatsappOrder(){
     const wrongTime=soldMs!=null&&!(data.placed_at&&Math.abs(Date.parse(data.placed_at)-soldMs)<1000);
     if(msg&&wrongTime){msg.textContent="\u2717 Logged "+data.order_id+", but it was saved as "+(data.placed_at?_fmtWhen(Date.parse(data.placed_at),true):"right now")+" instead of "+_fmtWhen(soldMs,true)+". Fix its date with \u270E Edit.";msg.style.color="#C0392B";}
     else if(msg){msg.textContent="\u2713 Logged "+data.order_id+" \u2014 "+n+" article"+(n>1?"s":"")+" on one order, "+inr(data.total)+" total."+(soldMs!=null?" Dated "+_fmtWhen(soldMs,true)+".":"")+(prev?" Added to "+name+"'s history (order "+(prev+1)+").":" New customer saved.");msg.style.color="#2ecc71";}
-    ["wo-name","wo-phone","wo-pin","wo-addr","wo-when"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
+    ["wo-name","wo-phone","wo-pin","wo-addr","wo-when","wo-rzp"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});
     _woCust=null;const wc=document.getElementById("wo-cust");if(wc)wc.innerHTML="";
     delete _woCache[_normPhone(phone)];   // this sale changes their history — never answer this phone from the pre-sale cache again
     wrap.innerHTML="";woAddLine();
@@ -3465,6 +3470,7 @@ function toggleOrderEditor(oid){
       <label>Pincode<input id="oe-pin-${oid}" value="${v(o.pin)}" inputmode="numeric" maxlength="6"/></label>
       <label>Channel<select id="oe-ch-${oid}">${_oeOpts(_OE_CH,o.channel||"website")}</select></label>
       <label>Payment<select id="oe-pay-${oid}" onchange="oeRecalc('${oid}')">${_oeOpts(_OE_PAY,o.paymentMode||"prepaid")}</select></label>
+      <label>Razorpay ID<input type="text" id="oe-rzp-${oid}" value="${String(o.paymentId||"").replace(/"/g,"&quot;")}" placeholder="pay_ABC123xyz456" autocapitalize="off" autocorrect="off" spellcheck="false" title="Prints on the invoice. Clear it to take it off."/></label>
       ${_oeWhenField(o)}
     </div>
     <div class="oe-h">Items <span>product · size · qty · price each</span></div>
@@ -3526,6 +3532,7 @@ function _oeChanges(o,f){
   if(t(f.pincode)!==t(o.pin))u.pincode=t(f.pincode);
   if(f.channel!==(o.channel||"website"))u.channel=f.channel;
   if(f.paymentMode!==(o.paymentMode||"prepaid"))u.paymentMode=f.paymentMode;
+  if(t(f.paymentId)!==t(o.paymentId))u.paymentId=t(f.paymentId);
   if(num(f.amountPaidOnline)!==num(o.amountPaidOnline))u.amountPaidOnline=f.amountPaidOnline;
   if(num(f.codDue)!==num(o.codDue))u.codDue=f.codDue;
   if(key(f.items)!==key(o.items))u.items=f.items;
@@ -3548,7 +3555,8 @@ async function saveOrderEdit(oid){
   for(const i of items){if(!i.name)return fail("Pick a product for every item line.");if(!(i.qty>=1))return fail(`Quantity for ${i.name} must be at least 1.`);if(!(i.price>=0))return fail(`Enter a price for ${i.name}.`);}
   if(!_adminPw)return fail("Admin session expired — refresh and log in again.");
   const updates=_oeChanges(o,{name:g("oe-name"),phone:g("oe-phone"),address:g("oe-addr"),pincode:g("oe-pin"),
-    channel:g("oe-ch"),paymentMode:g("oe-pay"),items,amountPaidOnline:g("oe-paid"),codDue:g("oe-due"),total:g("oe-total")});
+    channel:g("oe-ch"),paymentMode:g("oe-pay"),paymentId:g("oe-rzp"),items,amountPaidOnline:g("oe-paid"),codDue:g("oe-due"),total:g("oe-total")});
+  if(updates.paymentId&&!_RZP_RE.test(updates.paymentId))return fail("Payment ID must be 6–40 letters, digits, - or _.");
   // The sale date: store / WhatsApp / Instagram orders only, through log-sale (same rules as the server)
   const whenEl=document.getElementById("oe-when-"+oid); let soldMs=null;
   if(whenEl&&whenEl.value!==whenEl.defaultValue){

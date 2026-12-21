@@ -17,6 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { LIVE_STATUSES, OFFLINE_SOURCES, parseSoldAt, redateRefusal } from "./sold_at.ts";
+import { parsePaymentId } from "./payment_id.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -141,6 +142,10 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Pincode must be 6 digits and not start with 0" }, 400);
       }
 
+      // The Razorpay payment reference, optional. Printed on the customer's invoice.
+      const rzp = parsePaymentId(body.paymentId);
+      if (rzp.error) return json({ error: rzp.error }, 400);
+
       const prefix = channel === "walkin" ? "ST" : channel === "instagram" ? "IG" : "WA";
       const orderId = prefix + "-" + Date.now().toString(36).toUpperCase()
         + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -158,6 +163,7 @@ Deno.serve(async (req: Request) => {
         source: channel === "walkin" ? "store" : channel,
         channel: channel,
         payment_mode: payMode,
+        payment_id: rzp.value,
         items: lineItems,
         placed_at: placedAt,
       });

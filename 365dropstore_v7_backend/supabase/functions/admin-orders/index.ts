@@ -9,6 +9,23 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+/* The Razorpay payment reference carried on an order. Every payment the shop takes lands
+   in Razorpay, so an order can carry the reference Razorpay gives it. It is printed on the
+   customer's invoice, which is why it is checked rather than trusted: letters, digits, -
+   and _, nothing else. Razorpay's own look like pay_ABC123xyz456. Blank clears it.
+
+   log-sale/payment_id.ts holds the same rule for logging a new sale, and the panel checks
+   it before sending. The three cannot import each other — they deploy apart — so
+   payment_id.test.mjs asserts that this copy and log-sale's still agree. */
+export const PAYMENT_ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+export const PAYMENT_ID_ERROR = "Payment ID must be 6–40 letters, digits, - or _";
+export function parsePaymentId(raw: unknown): { value?: string | null; error?: string } {
+  const v = String(raw ?? "").trim();
+  if (!v) return { value: null };
+  if (!PAYMENT_ID_RE.test(v)) return { error: PAYMENT_ID_ERROR };
+  return { value: v };
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -427,6 +444,8 @@ Deno.serve(async (req) => {
       if (u.pincode !== undefined) { const v = String(u.pincode).trim(); if (v && !/^[1-9][0-9]{5}$/.test(v)) return bad("Pincode must be 6 digits and not start with 0"); patch.pincode = v; }
       if (u.channel !== undefined) { if (!["website", "whatsapp", "instagram", "walkin"].includes(u.channel)) return bad("Unknown channel"); patch.channel = u.channel; }
       if (u.paymentMode !== undefined) { if (!["prepaid", "partial_cod", "cod", "cash", "upi", "card", "bank"].includes(u.paymentMode)) return bad("Unknown payment mode"); patch.payment_mode = u.paymentMode; }
+      // The Razorpay payment reference. Blank clears it, which is how a wrong one comes off.
+      if (u.paymentId !== undefined) { const r = parsePaymentId(u.paymentId); if (r.error) return bad(r.error); patch.payment_id = r.value; }
       for (const [k, col] of [["amountPaidOnline", "amount_paid_online"], ["codDue", "cod_due"]] as const) {
         if (u[k] !== undefined && u[k] !== null && u[k] !== "") { const v = Number(u[k]); if (!Number.isFinite(v) || v < 0 || v > 500000) return bad(k + " must be a valid amount"); patch[col] = Math.round(v); }
         else if (u[k] === null || u[k] === "") patch[col] = null;
