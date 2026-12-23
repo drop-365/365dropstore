@@ -47,36 +47,53 @@ create index if not exists orders_status_utm_source_idx
 --  THE QUERIES THIS WAS BUILT FOR
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- Status vocabulary, read off the live table on 24 Dec 2026 — there is no
+-- 'paid' status, so do not write one:
+--    awaiting_payment  checkout started, never paid   → DROPPED
+--    failed            payment attempted and failed    → DROPPED
+--    confirmed         paid, not yet shipped           → SOLD
+--    fulfilled         paid and delivered              → SOLD
+--    pending           transient, written by public-orders
+--    cancelled         killed on purpose — excluded from the rate entirely,
+--                      because it is neither a sale nor a checkout we lost
+
+
 -- 1. Which source produces orders, and which produces orders that get dropped.
 --    This is the November question, answerable directly from now on.
+--    Verified 24 Dec 2026 against 30 days of live data: 174 started, 63 sold,
+--    111 dropped, 63.8% abandonment, all of it still 'direct' because nothing
+--    was instrumented yet. That 63.8% is the number to watch split by source.
 --
 -- select
---   coalesce(utm_source, 'direct')                as source,
---   count(*)                                       as orders_started,
---   count(*) filter (where status = 'paid')        as paid,
---   round(100.0 * count(*) filter (where status <> 'paid') / count(*), 1)
---                                                  as abandon_pct,
---   sum(total) filter (where status = 'paid')      as revenue
+--   coalesce(utm_source, 'direct') as source,
+--   count(*) filter (where status in ('confirmed','fulfilled','awaiting_payment','failed')) as started,
+--   count(*) filter (where status in ('confirmed','fulfilled'))                             as sold,
+--   count(*) filter (where status in ('awaiting_payment','failed'))                         as dropped,
+--   round(100.0 * count(*) filter (where status in ('awaiting_payment','failed'))
+--         / nullif(count(*) filter (where status in ('confirmed','fulfilled','awaiting_payment','failed')),0), 1)
+--                                                                                           as abandon_pct,
+--   sum(total) filter (where status in ('confirmed','fulfilled'))                           as revenue
 -- from public.orders
 -- where placed_at >= now() - interval '30 days'
 -- group by 1
--- order by orders_started desc;
+-- order by started desc;
 
 
 -- 2. Did a specific reel sell anything? Tag the link utm_campaign=reel-YYYY-MM-DD
 --    and this answers it by name.
 --
--- select utm_campaign, count(*) as orders,
---        count(*) filter (where status = 'paid') as paid,
---        sum(total) filter (where status = 'paid') as revenue
+-- select utm_campaign,
+--        count(*) filter (where status in ('confirmed','fulfilled','awaiting_payment','failed')) as started,
+--        count(*) filter (where status in ('confirmed','fulfilled'))                             as sold,
+--        sum(total) filter (where status in ('confirmed','fulfilled'))                           as revenue
 -- from public.orders
 -- where utm_campaign is not null
 --   and placed_at >= now() - interval '90 days'
--- group by 1 order by orders desc;
+-- group by 1 order by started desc;
 
 
 -- 3. Cold vs warm — the mechanism behind November's abandonment.
---    A visitor who first saw the store the same day they ordered is cold.
+--    A visitor who first saw the store the same session they ordered is cold.
 --
 -- select
 --   case
@@ -84,20 +101,22 @@ create index if not exists orders_status_utm_source_idx
 --     when placed_at - first_seen_at < interval '1 hour' then 'cold (same session)'
 --     when placed_at - first_seen_at < interval '2 days' then 'warming (<2d)'
 --     else 'returning (2d+)'
---   end                                            as visitor,
---   count(*)                                       as orders_started,
---   round(100.0 * count(*) filter (where status <> 'paid') / count(*), 1)
---                                                  as abandon_pct
+--   end                                                                                    as visitor,
+--   count(*) filter (where status in ('confirmed','fulfilled','awaiting_payment','failed')) as started,
+--   round(100.0 * count(*) filter (where status in ('awaiting_payment','failed'))
+--         / nullif(count(*) filter (where status in ('confirmed','fulfilled','awaiting_payment','failed')),0), 1)
+--                                                                                          as abandon_pct
 -- from public.orders
 -- where placed_at >= now() - interval '30 days'
--- group by 1 order by orders_started desc;
+-- group by 1 order by started desc;
 
 
 -- 4. Daily, by source — for lining spikes up against a posting date.
 --
 -- select date_trunc('day', placed_at)::date as day,
 --        coalesce(utm_source, 'direct')     as source,
---        count(*)                           as orders
+--        count(*)                           as started,
+--        count(*) filter (where status in ('confirmed','fulfilled')) as sold
 -- from public.orders
 -- where placed_at >= now() - interval '60 days'
 -- group by 1, 2 order by 1 desc, 3 desc;
