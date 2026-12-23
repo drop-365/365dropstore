@@ -38,16 +38,36 @@ const attrTime = (v: unknown): string | null => {
   return new Date(t).toISOString();
 };
 
+// Source aliases. A link gets posted with whatever tag whoever made it felt
+// like — `ig`, `insta`, `instagram` — and each variant becomes its own row in
+// the report, splitting one channel into several. Folded here, server-side,
+// because we cannot control every link that will ever be posted.
+//
+// Deliberately NOT folded: `google` vs `google-ads` (organic and paid are
+// different questions), and `instagram-or-facebook` (the fbclid fallback,
+// which is honest about not knowing which it was).
+const SOURCE_ALIAS: Record<string, string> = {
+  ig: "instagram", insta: "instagram", instagram: "instagram",
+  "instagram.com": "instagram", igshopping: "instagram",
+  fb: "facebook", facebook: "facebook", "facebook.com": "facebook", meta: "facebook",
+  yt: "youtube", youtube: "youtube", "youtube.com": "youtube",
+  wa: "whatsapp", whatsapp: "whatsapp", "whatsapp.com": "whatsapp",
+  google: "google", "google.com": "google",
+};
+
+const canonSource = (v: string | null): string | null =>
+  v ? (SOURCE_ALIAS[v.toLowerCase()] ?? v) : null;
+
 function attributionColumns(a: unknown): Record<string, unknown> {
   if (!a || typeof a !== "object") return {};
   const x = a as Record<string, unknown>;
   return {
-    utm_source: attrText(x.utm_source),
+    utm_source: canonSource(attrText(x.utm_source)),
     utm_medium: attrText(x.utm_medium),
     utm_campaign: attrText(x.utm_campaign),
     utm_content: attrText(x.utm_content),
     landing_page: attrText(x.landing_page, 120),
-    referrer_host: attrText(x.referrer_host, 80),
+    referrer_host: canonSource(attrText(x.referrer_host, 80)),
     first_seen_at: attrTime(x.first_seen_at),
   };
 }
