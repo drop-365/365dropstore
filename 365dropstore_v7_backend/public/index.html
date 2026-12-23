@@ -2027,6 +2027,129 @@ fbq('track','PageView');
 <div id="bootterm" aria-hidden="true"><pre id="bootterm-txt"></pre></div>
 <div id="glitchwipe" aria-hidden="true"></div>
 
+<script>
+/* ──────────────────────────────────────────────────────────────────────
+   Attribution capture  —  added 24 Dec 2026
+
+   November 2026 was the store's biggest traffic month and nothing on this
+   site could say why. Answering it afterwards took Google Search Console
+   plus publish dates decoded out of Instagram media IDs: one reel on
+   24 Nov, 767K views, 99.8% non-followers. This block records that at the
+   source, so the next one is a single SQL query instead.
+
+   Stored in localStorage under ds_attr:
+     • the LAST MEANINGFUL touch — a visit carrying utm_* params, or one
+       referred from another site. Direct visits and internal navigation
+       never overwrite it, so the reel that sent someone still gets credit
+       when they come back three days later and actually buy.
+     • firstSeen — the first visit ever, so a first-time buyer can be told
+       apart from a returning one. That distinction is the whole point:
+       November's abandonment was cold first-time traffic.
+
+   Deliberately NOT stored: the full referrer URL (its query string can
+   carry other people's personal data), anything identifying the visitor,
+   and any id of our own. Host only, path only, both length-capped.
+
+   Fails silently and completely. No order may ever be lost because
+   attribution could not be worked out — every path here ends in null.
+   ────────────────────────────────────────────────────────────────────── */
+(function(){
+  try{
+    var KEY="ds_attr";
+    var clean=function(s,max){
+      if(typeof s!=="string")return null;
+      s=s.trim().replace(/[^\w.\-\/ ]/g,"").slice(0,max||60);
+      return s||null;
+    };
+    // Referrer hosts are messy — Instagram alone arrives as instagram.com,
+    // l.instagram.com and lm.instagram.com. Fold them so the report reads
+    // in plain words rather than needing a GROUP BY that knows the trivia.
+    var norm=function(h){
+      if(!h)return null;
+      if(/(^|\.)instagram\.com$/.test(h))return "instagram";
+      if(/(^|\.)(facebook\.com|fb\.me)$/.test(h))return "facebook";
+      if(/(^|\.)google\./.test(h))return "google";
+      if(/(^|\.)youtube\.com$/.test(h)||h==="youtu.be")return "youtube";
+      if(/(^|\.)whatsapp\.com$/.test(h)||h==="wa.me")return "whatsapp";
+      if(/(^|\.)bing\.com$/.test(h))return "bing";
+      if(/(^|\.)duckduckgo\.com$/.test(h))return "duckduckgo";
+      if(/(^|\.)search\.yahoo\./.test(h))return "yahoo";
+      return h;
+    };
+
+    var q=new URLSearchParams(location.search||"");
+    var src=clean(q.get("utm_source"));
+    var med=clean(q.get("utm_medium"));
+    var cmp=clean(q.get("utm_campaign"));
+    var cnt=clean(q.get("utm_content"));
+    // Meta strips utm_* from some in-app links but keeps fbclid.
+    if(!src&&q.get("fbclid"))src="instagram-or-facebook";
+    if(!src&&q.get("gclid"))src="google-ads";
+
+    var refHost=null;
+    try{
+      if(document.referrer){
+        var h=new URL(document.referrer).hostname.replace(/^www\./,"");
+        if(h&&h!==location.hostname.replace(/^www\./,""))refHost=clean(norm(h),80);
+      }
+    }catch(e){}
+
+    var prev=null;
+    try{prev=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){}
+    var firstSeen=(prev&&prev.firstSeen)||new Date().toISOString();
+
+    // A brand search is a navigation step, not a source of demand.
+    // November 2026 proved it: one reel put the name in front of half a
+    // million strangers, a slice of them typed "365 drop store" into Google
+    // rather than chasing the bio link — and on plain last-touch rules Google
+    // would have taken the credit for every one of those orders. So an
+    // ORGANIC SEARCH referral never overwrites a real source. It only fills
+    // an empty one. A tagged link (utm_*) always wins, including a paid one.
+    var SEARCH={google:1,bing:1,duckduckgo:1,yahoo:1};
+    var searchOnly=!src&&!!refHost&&!!SEARCH[refHost];
+    var haveRealSource=!!(prev&&prev.utm_source&&!SEARCH[prev.utm_source]);
+
+    // Meaningful = it names a campaign, or it came from somewhere else.
+    var next;
+    if(searchOnly&&haveRealSource){
+      next=prev;                     // keep the reel, not the search box
+    }else if(src||refHost){
+      next={
+        utm_source:src||refHost,
+        utm_medium:med||(refHost&&!src?"referral":null),
+        utm_campaign:cmp,
+        utm_content:cnt,
+        landing_page:clean(location.pathname||"/",120),
+        referrer_host:refHost,
+        firstSeen:firstSeen
+      };
+    }else{
+      next=prev||{firstSeen:firstSeen};
+    }
+    next.firstSeen=firstSeen;
+    try{localStorage.setItem(KEY,JSON.stringify(next));}catch(e){}
+
+    // What checkout hands to the backend. Null when we genuinely know
+    // nothing, which the backend reads as a direct visit.
+    window.dsAttribution=function(){
+      var a=null;
+      try{a=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){}
+      if(!a)return null;
+      return {
+        utm_source:a.utm_source||null,
+        utm_medium:a.utm_medium||null,
+        utm_campaign:a.utm_campaign||null,
+        utm_content:a.utm_content||null,
+        landing_page:a.landing_page||null,
+        referrer_host:a.referrer_host||null,
+        first_seen_at:a.firstSeen||null
+      };
+    };
+  }catch(e){
+    window.dsAttribution=function(){return null;};
+  }
+})();
+</script>
 <script>window._pendingProductId=null;window._pendingReviewId=null;(function(){try{var h=location.hash||"";var pn=location.pathname||"";var adm=h.indexOf("admin-")!==-1||/^\/admin\/?$/.test(pn);var isProd=h.indexOf("product-")!==-1;var isReview=h.indexOf("review-")!==-1;var isCleanUrl=pn.indexOf("/p/")===0&&pn.length>3;if(isCleanUrl){window._pendingProductId=decodeURIComponent(pn.replace("/p/","").trim());}var last=parseInt(localStorage.getItem("ds_boot_ts")||"0",10);var fresh=(Date.now()-last)>43200000;var seen=false;try{seen=sessionStorage.getItem("ds_bi")==="1";}catch(e){}window._biSkip=!!(adm||isProd||isReview||isCleanUrl||!fresh||seen||/[?&](fbclid|gclid|utm_)/.test(location.search));}catch(e){window._biSkip=true;}
 try{var bt=document.getElementById("bootterm");if(bt){bt.remove();}}catch(e2){}
 if(isProd){window._pendingProductId=decodeURIComponent(h.replace("#product-","").trim());history.replaceState(null,"",location.pathname);}
@@ -5158,7 +5281,10 @@ function _submitCheckoutDetailsInner(){
   // The column already defaults to true, so an un-patched backend simply
   // keeps everyone on the wall rather than breaking the order.
   const wallOptin=_wallEl?!!_wallEl.checked:true;
-  window._pendingOrder={orderId,name,phone,email,addr,pin,items:cart.map(i=>({id:i.id,name:i.name,size:i.size,color:i.color,qty:i.qty,price:i.price})),total:sub,status:"pending",placedAt:Date.now(),wallOptin};
+  // attribution travels with the order: razorpay-order writes it on the first
+  // insert only, so a retry or a payment-method switch never rewrites it.
+  const attribution=(typeof window.dsAttribution==="function")?window.dsAttribution():null;
+  window._pendingOrder={orderId,name,phone,email,addr,pin,items:cart.map(i=>({id:i.id,name:i.name,size:i.size,color:i.color,qty:i.qty,price:i.price})),total:sub,status:"pending",placedAt:Date.now(),wallOptin,attribution};
   // populate the review screen
   document.getElementById("ck-review-items").innerHTML=cart.map(i=>`<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><img src="${_ix(i.image,140)}" loading="lazy" style="width:50px;height:65px;object-fit:cover;border-radius:6px"/><div style="flex:1"><div style="font-weight:700;font-size:13px">${i.name}</div><div style="font-size:12px;color:var(--off)">${i.size} · ${i.color} · x${i.qty}</div></div><div style="font-weight:700;font-size:13px">${inr(i.price*i.qty)}</div></div>`).join("");
   document.getElementById("ck-review-info").innerHTML=`<b>${name}</b><br/>${phone}${email?'<br/>'+email:''}<br/>${addr} — ${pin}`;
