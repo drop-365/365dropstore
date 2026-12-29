@@ -5260,6 +5260,7 @@ function renderRecentlyViewed(){
 }
 function openMo(id,noPush){
   const p=products.find(x=>x.id===id);if(!p)return;
+  _moSeen=true;
   trackRecentView(id);
   if(typeof fbq==="function")fbq("track","ViewContent",{content_name:p.name,content_ids:[p.id],content_type:"product",value:eff(p),currency:"INR"});
   const _ffm=ffSizeFor(p);
@@ -5366,13 +5367,13 @@ function closeMo(){
   // through them so the browser Back button stays in sync; if the visitor
   // landed straight on /p/<id> from a shared link, just rewrite the URL.
   const n=_moDepth+_laySpare;_moDepth=0;_laySpare=0;     // a size sheet that just closed left one entry on top
-  if(n>0){_moLeave=Date.now()+1200;history.go(-n);}
+  if(n>0){_moLeave=Date.now()+5000;history.go(-n);}
   else if((location.pathname||"").indexOf("/p/")===0){history.replaceState(null,"","/");}
 }
 // ── Product view: full page (default) or pop-up ─────────────────────
 // Page mode = own URL (/p/<id>), full screen, browser Back works,
 // related products underneath. Switch in Admin → Edit Site → Product view.
-var _moDepth=0,_moLeave=0; var _moBaseTitle=document.title;
+var _moDepth=0,_moLeave=0,_moSeen=false; var _moBaseTitle=document.title;
 function productViewMode(){return (typeof siteContent!=="undefined"&&siteContent&&siteContent.productView==="modal")?"modal":"page";}
 function moApplyView(p,noPush){
   const ov=document.getElementById("ov");
@@ -5410,7 +5411,7 @@ function _layFocus(l){if(l.back&&l.back.isConnected&&l.back.focus)l.back.focus({
 function layDone(id){
   const i=_lay.findIndex(l=>l.id===id);if(i<0)return;
   _layFocus(_lay.splice(i,1)[0]);_laySpare++;
-  setTimeout(()=>{if(!_laySpare)return;const n=_laySpare;_laySpare=0;_layDrop=Date.now()+1200;try{history.go(-n);}catch(e){}},0);
+  setTimeout(()=>{if(!_laySpare)return;const n=_laySpare;_laySpare=0;_layDrop=Date.now()+5000;try{history.go(-n);}catch(e){}},0);
 }
 window.addEventListener("popstate",function(e){
   try{history.scrollRestoration="auto";}catch(x){}
@@ -5604,7 +5605,7 @@ function ckHistory(start){
   if(!cartIsOpen()||(!_ckDepth&&!start))return;
   const want=CK_STEPS.indexOf(ckStep)+1;if(!want)return;
   try{
-    if(want<_ckDepth){const back=want-_ckDepth;_ckDepth=want;_ckSwallow=Date.now()+1200;history.go(back);return;}
+    if(want<_ckDepth){const back=want-_ckDepth;_ckDepth=want;_ckSwallow=Date.now()+5000;history.go(back);return;}
     while(_ckDepth<want){history.pushState({cart:CK_STEPS[_ckDepth]},"",location.href);_ckDepth++;}
   }catch(e){}
 }
@@ -5627,7 +5628,7 @@ function resumeBagStep(){
   const at=CK_STEPS.indexOf(history.state&&history.state.cart)+1;
   if(!at||cartIsOpen())return;
   if(cart.length&&!_bagSeen){_ckDepth=at;openCart();}
-  else{_ckSwallow=Date.now()+1200;try{history.go(-at);}catch(e){}}
+  else{_ckSwallow=Date.now()+5000;try{history.go(-at);}catch(e){}}
 }
 function openCart(){
   showCkStep("bag");if(cartIsOpen())return;
@@ -5636,16 +5637,17 @@ function openCart(){
   d.inert=false;d.classList.add("op");document.getElementById("cscrim").classList.add("op");lockScroll();loadRazorpay();
   setTimeout(()=>{if(cartIsOpen()&&!d.contains(document.activeElement))d.focus({preventScroll:true});},60);   // once the drawer is no longer hidden
   // If a product or menu is just closing, its own step back would take our entry with it: wait for that.
-  const now=Date.now(),busy=_laySpare||now<_moLeave||now<_layDrop;
-  clearTimeout(_ckTimer);if(busy)_ckTimer=setTimeout(()=>ckHistory(true),700);else ckHistory(true);
+  // However long that takes: a slow phone can need seconds.
+  clearTimeout(_ckTimer);
+  (function arm(){const now=Date.now();if(_laySpare||now<_moLeave||now<_layDrop)_ckTimer=setTimeout(arm,120);else ckHistory(true);})();
 }
 function closeCart(then){
   const d=document.getElementById("cdrawer"),was=d.classList.contains("op");
   clearTimeout(_ckTimer);
   if(was){d.classList.remove("op");d.inert=true;document.getElementById("cscrim").classList.remove("op");unlockScroll();if(_cartBack&&_cartBack.isConnected&&_cartBack.focus)_cartBack.focus({preventScroll:true});_cartBack=null;}
   const f=typeof then==="function"?then:null,n=_ckDepth;_ckDepth=0;
-  if(was&&n){_ckAfter=f;_ckSwallow=Date.now()+1200;try{history.go(-n);}catch(e){}
-    if(f)setTimeout(()=>{if(_ckAfter===f){_ckAfter=null;_ckSwallow=0;f();}},600);}   // in case the browser never fires popstate
+  if(was&&n){_ckAfter=f;_ckSwallow=Date.now()+5000;try{history.go(-n);}catch(e){}
+    if(f)setTimeout(()=>{if(_ckAfter===f){_ckAfter=null;_ckSwallow=0;f();}},5000);}   // in case the browser never fires popstate
   else if(f)f();
 }
 function goToDetails(){
@@ -7225,6 +7227,7 @@ function closeReviewForm(){
   function tryOpenProduct(){
     var pn=location.pathname||"";
     if(pn.indexOf("/p/")!==0||pn.length<=3)return;
+    if(_moSeen)return;   // it did open: if it is closed now, the shopper closed it
     // Check if modal is already visible
     var ovEl=document.getElementById("ov");
     if(ovEl&&ovEl.classList.contains("op"))return;
