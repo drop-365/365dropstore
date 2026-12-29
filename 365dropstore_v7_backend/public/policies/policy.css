@@ -1,5 +1,5 @@
 :root{
-  --bg:#F4F1EC;--bg2:#EAE7E1;
+  --bg:#FFFFFF;--bg2:#F6F6F6;
   --ink:#141312;--off:#7A756E;--mid:#AAA5A0;
   --line:rgba(20,19,18,.10);--line2:rgba(20,19,18,.05);
   --accent:#C0392B;
@@ -15,7 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--bod);
 /* header */
 .phead{display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:18px 24px;border-bottom:1px solid var(--line);
-  position:sticky;top:0;background:rgba(244,241,236,.92);backdrop-filter:blur(10px);z-index:5}
+  position:sticky;top:0;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);z-index:5}
 .plogo{font-family:var(--dsp);font-size:22px;letter-spacing:.02em;color:var(--ink);
   text-decoration:none;line-height:1}
 .plogo span{font-size:12px;letter-spacing:.18em;color:var(--off)}

@@ -31,7 +31,8 @@
      it, see sbReady) and Razorpay is fetched when the bag opens (loadRazorpay). -->
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<script>window.__sbLib=new Promise(function(done){window.__sbLibDone=done;});
+<script>if(!/^\/admin\/?$/.test(location.pathname))document.documentElement.classList.add("shop");
+window.__sbLib=new Promise(function(done){window.__sbLibDone=done;});
 /* Ask for the jeans at once, while the rest of the page is still arriving. sbConnect hands these
    answers to the shop loader; if one fails, the loader simply asks again. Not on /admin/. */
 window.__early={};
@@ -1851,7 +1852,7 @@ html{scroll-padding-top:63px}
 .mb-shop{display:flex;flex-direction:column;padding:4px 0 14px}
 .mb-shop a{font-family:var(--dsp);font-size:34px;line-height:1;min-height:54px;display:flex;align-items:center;justify-content:space-between;letter-spacing:.01em}
 .mb-shop small{font-family:var(--bod);font-size:14px;color:#A8A39B;font-variant-numeric:tabular-nums}
-#mbnav .mb-size{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:#F8F7F4;color:#141312;font-weight:700;font-size:15px}
+#mbnav .mb-size{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:#FFFFFF;color:#141312;font-weight:700;font-size:15px}
 .mb-track{margin:22px 0 0;padding:18px 0 0;border-top:1px solid rgba(255,255,255,.12)}
 .mb-track-h{display:block;font-weight:600;font-size:15px;margin-bottom:10px}
 .mb-track-row{display:flex;gap:8px}
@@ -1864,13 +1865,12 @@ html{scroll-padding-top:63px}
 .mb-links a{min-height:44px;display:flex;align-items:center;font-size:14px;color:#CFCAC2}
 
 /* small product rails: new arrivals, phone hero, recently viewed */
-.rv-strip,.hrail{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.hrail::-webkit-scrollbar{display:none}
+.rv-strip{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.rv-strip::-webkit-scrollbar{display:none}
 .rv-item{flex:0 0 auto;width:150px;display:block}
 .rv-item img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:0;background:var(--bg3)}
 .rv-item .rv-name{display:block;font-size:13px;color:var(--white);font-weight:600;margin-top:8px}
 .rv-item .rv-price{display:block;font-size:13px;font-weight:400;color:#5C5750;margin-top:1px}
-.hrail{display:none}
 
 /* hero */
 #hero .hleft.sr{opacity:1;transform:none;transition:none}
@@ -1913,13 +1913,9 @@ html{scroll-padding-top:63px}
   #hero .hero-trust .trust-line{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #hero .hctas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 20px}
   #hero .hctas .btn{min-height:50px;padding:0 10px;font-size:15px}
-  .hrail{display:flex;margin:0 -18px;padding:0 18px;scroll-padding-left:18px;scroll-snap-type:x proximity}
-  .hrail .rv-item{width:38vw;max-width:170px;scroll-snap-align:start}
-  .hrail .sk{height:calc(50.67vw + 41px);max-height:268px;background:linear-gradient(var(--bg3) 0 0) no-repeat top/100% calc(100% - 41px);border-radius:10px}
   #hero .hstats{margin:22px 0 0;gap:0;justify-content:space-between;flex-wrap:nowrap}
   #hero .hstat .num{font-size:26px}
   #hero .hstat .lbl{font-size:12px}
-  #new-arrivals{display:none!important}
   .hright{min-height:0;padding:0;border-top:0}
   .showcase.grid-mode{width:100%;max-width:none;aspect-ratio:auto}
   .hgrid{border-radius:0;box-shadow:none}
@@ -1948,11 +1944,11 @@ html{scroll-padding-top:63px}
 .fl-sub{font-size:17px;line-height:1.55;color:#CFCAC2;max-width:42ch;margin-bottom:26px}
 .fl-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
 .fl-tabs button{min-height:46px;padding:0 20px;border-radius:99px;border:1.5px solid rgba(255,255,255,.3);font-weight:600;font-size:15px;color:#F8F7F4;transition:background .2s,color .2s,border-color .2s}
-.fl-tabs button[aria-pressed=true]{background:#F8F7F4;border-color:#F8F7F4;color:#141312}
+.fl-tabs button[aria-pressed=true]{background:#FFFFFF;border-color:#F8F7F4;color:#141312}
 .fl-waist{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid rgba(255,255,255,.16);border-bottom:1px solid rgba(255,255,255,.16);font-size:16px;font-weight:600}
 .fl-step{display:flex;align-items:center}
 .fl-step button{width:50px;height:50px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);font-size:24px;line-height:1;transition:background .15s,transform .15s}
-.fl-step button:active{background:#F8F7F4;color:#141312;transform:scale(.94)}
+.fl-step button:active{background:#FFFFFF;color:#141312;transform:scale(.94)}
 .fl-step button:disabled{opacity:.3}
 .fl-step output{font-family:var(--dsp);font-size:40px;line-height:1;min-width:118px;text-align:center;font-variant-numeric:tabular-nums}
 .fl-ans{padding:18px 0 20px;min-height:118px;color:#CFCAC2;font-size:15px;line-height:1.6}
@@ -1989,7 +1985,7 @@ html{scroll-padding-top:63px}
 #shop .sh{margin-bottom:14px}
 #shopall-count{color:#5C5750!important;margin-left:4px}
 /* cuts stay in reach under the header while the grid scrolls */
-#shop .fit-strip{position:sticky;top:63px;z-index:40;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;gap:8px;margin:0 -28px 14px;padding:10px 28px;border-radius:0;background:#DDD9D2;box-shadow:0 0 0 100vmax #DDD9D2;clip-path:inset(0 -100vmax)}
+#shop .fit-strip{position:sticky;top:63px;z-index:40;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;gap:8px;margin:0 -28px 14px;padding:10px 28px;border-radius:0;background:#FFFFFF;box-shadow:0 0 0 100vmax #FFFFFF;clip-path:inset(0 -100vmax)}
 #shop .fit-strip .fit-pill{flex:0 0 auto;min-height:44px;padding:0 18px;font-family:var(--bod);font-size:14.5px;font-weight:600;letter-spacing:0;border:1.5px solid rgba(20,19,18,.24);color:#141312}
 #shop .fit-strip .fit-pill:hover:not(.act){background:rgba(20,19,18,.06);color:#141312;border-color:#141312}
 #shop .fit-strip .fit-pill.act{background:#141312;border-color:#141312;color:#F8F7F4;box-shadow:none}
@@ -2162,7 +2158,7 @@ button.mo-exp-row{width:100%;text-align:left;min-height:52px}
 .edcopy .ey,.stcopy .ey{font-size:14px;letter-spacing:0;text-transform:none;color:#A8A39B}
 .edcopy h2,.stcopy h2{font-weight:400;line-height:1.04;text-wrap:balance}
 .edcopy p,.stcopy p{font-size:16px;color:#CFCAC2;max-width:44ch}
-.edcopy .btn-w,.nlsec .btn-w{background:#F8F7F4!important;color:#141312!important}
+.edcopy .btn-w,.nlsec .btn-w{background:#FFFFFF!important;color:#141312!important}
 .slbl{display:block;font-size:13px;letter-spacing:0;text-transform:none;color:#A8A39B}
 .nlsec p{color:#CFCAC2!important}
 .nlform input::placeholder{color:#A8A39B!important}
@@ -2218,9 +2214,9 @@ details.faq-item{padding:0;border-radius:12px;align-self:start}
 @media(min-width:1100px) and (max-width:1439px){#hero .hsub{max-width:350px}}
 .np{color:#5C5750;font-size:16px}
 .np .ffb-edit{font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px}
-.moadd:disabled{opacity:1!important;color:#5C5750;background:#E4E0D9}
+.moadd:disabled{opacity:1!important;color:#5C5750;background:#EDEDED}
 /* someone opening a jean from a link: not the home page first, then the jean */
-.p-wait body::after{content:"Opening your jeans";position:fixed;inset:0;z-index:480;display:grid;place-content:center;background:#F4F1EC;color:#5C5750;font:500 16px/1.4 var(--bod)}
+.p-wait body::after{content:"Opening your jeans";position:fixed;inset:0;z-index:480;display:grid;place-content:center;background:#FFFFFF;color:#5C5750;font:500 16px/1.4 var(--bod)}
 /* iPhone: the strip under the bag (Safari's toolbar, the gap above the keyboard) belongs to the bag too */
 @media(max-width:640px){
   .cdrawer{border-left:0}.cdrawer.op{box-shadow:0 50vh 0 0 var(--bg)}
@@ -2231,12 +2227,55 @@ details.faq-item{padding:0;border-radius:12px;align-self:start}
 /* tablets: leave room for the name and price under the photo */
 @media(min-width:641px) and (max-width:900px){.ov.as-page .mocar-imgs{aspect-ratio:auto;height:66vh}.ov.as-page .mocar-imgs .mo-track img{object-fit:cover;object-position:50% 80%}}
 /* search: the results scroll under a bar that stays (they could not be scrolled at all) */
-.sov{overflow-y:auto;background:#F8F7F4;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:0}
+.sov{overflow-y:auto;background:#FFFFFF;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:0}
 .sov>*{flex-shrink:0}
-.sbar{position:sticky;top:0;z-index:1;background:#F8F7F4;padding-top:72px;margin-bottom:24px}
+.sbar{position:sticky;top:0;z-index:1;background:#FFFFFF;padding-top:72px;margin-bottom:24px}
 .scls{position:fixed;z-index:2}
 /* until Anton arrives: the phone's own bold face, narrowed to Anton's width, so headings keep their line breaks */
 @font-face{font-family:"Anton fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica-Bold"),local("Roboto Bold"),local("Roboto-Bold");size-adjust:72%}
+
+/* ===== White =====
+   Pure white page, plain greys for the quiet surfaces. Only on the shop: the admin panel reads the same variables. */
+html.shop{--bg:#FFFFFF;--bg2:#F6F6F6;--bg3:#EFEFEF;--bg4:#E2E2E2;background:#FFFFFF}
+.shop body{background:#FFFFFF}
+.shop #shop,.shop .trust{background:#FFFFFF}
+.shop .pcard,.shop .revcard,.shop .faq-item{background:#FFFFFF;border-color:#E6E6E6}
+.shop .ov.as-page .mo-pagebar{background:rgba(255,255,255,.94)}
+.shop .fsec,.shop .moclose,.shop .share-btn,.shop .cdfoot,.shop .cdrawer,.shop .fdrawer,.shop .mo{background:#FFFFFF}
+.shop .mocar-thumbs,.shop .mocar{background:#FFFFFF}
+
+/* A quick double tap (on + and -) used to zoom the whole page on iPhones. Pinch still zooms. */
+html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[role=button]){touch-action:manipulation}
+
+/* size card: length note */
+.holo-n .holo-note{grid-column:1/-1;margin-top:-3px;font-weight:400;font-size:13px;color:#A8A39B}
+.holo-n a{color:#FFFFFF;text-decoration:underline;text-underline-offset:3px}
+
+/* phone home: one thing at a time. The rating is said once, and delivery facts have their own block below. */
+@media(max-width:768px){
+  #hero .hstats,.mq{display:none}
+  .hero-trust .tc:not(.tc-g){display:none}
+  #hero .hero-trust .tc:only-child{display:inline-flex}
+  #new-arrivals .rv-strip{margin:0 -18px;padding:0 18px;scroll-padding-left:18px;scroll-snap-type:x proximity}
+  #new-arrivals .rv-item{width:42vw;max-width:190px;scroll-snap-align:start}
+}
+.shop #shop .fit-strip{background:#FFFFFF;border-block:0}
+@media(max-width:768px){.titem{align-items:flex-start}}
+.shop #reviews{background:#FFFFFF}
+.shop .revsum{background:#FFFFFF;border-color:#E6E6E6}
+.shop .pimg,.shop .mocar-imgs img{background-image:linear-gradient(110deg,#F4F4F4 30%,#E9E9E9 50%,#F4F4F4 70%);background-size:200% 100%}
+.shop .ff-sheet{background:#FFFFFF}
+.shop .tc-sheet{background:#FFFFFF}
+.shop .tc-ghost{background:#EDEDED}
+.sticky-buy-bar .sbb-btn{background:#FFFFFF}
+
+/* chosen filters: quiet chips and a plain text link */
+.aft{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 6px 0 14px;border-radius:99px;background:#FFFFFF;border:1px solid #D9D9D9;color:#141312;font-size:14px}
+.afx{display:grid;place-content:center;width:32px;height:32px;font-size:18px;color:#5C5750}
+.afs .btn-attract{min-height:40px;padding:0 8px!important;background:none!important;box-shadow:none;animation:none;color:#141312!important;font-size:14px!important;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.afs .btn-attract::after{display:none}
+#active-filters-bottom{display:none!important}
+.shop .ugc-grid>*{background-color:#F0F0F0}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -2517,9 +2556,6 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
       <a class="btn btn-w" href="/#shop" onclick="return navTo(event,'#shop')">Shop the drop</a>
       <a class="btn btn-g" href="/#fit" onclick="return navTo(event,'#fit')">Find your size</a>
     </div>
-    <!-- Phones only: real jeans on the first screen. Same list as New Arrivals
-         (renderNewArrivals fills both), so there is one source for "new". -->
-    <div class="hrail" id="hero-rail" aria-label="New arrivals"><span class="rv-item sk"></span><span class="rv-item sk"></span><span class="rv-item sk"></span></div>
     <div class="hstats rvh hd6">
       <div class="hstat"><span class="num">365</span><span class="lbl">Days dropping</span></div>
       <div class="hstat"><span class="num"><svg class="inf-ico" viewBox="0 0 24 12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 1.5C3.5 1.5 1.5 3.5 1.5 6S3.5 10.5 6 10.5c1.7 0 3.2-.9 4.1-2.3l.4-.6.4.6c.9 1.4 2.4 2.3 4.1 2.3 2.5 0 4.5-2 4.5-4.5S20.5 1.5 18 1.5c-1.7 0-3.2.9-4.1 2.3l-.4.6-.4-.6C12.2 2.4 10.7 1.5 9 1.5H6zm0 1.5c1.1 0 2.1.6 2.7 1.5L10.1 6 8.7 8c-.6.9-1.6 1.5-2.7 1.5C4.3 9.5 3 8.2 3 6.5S4.3 3 6 3zm12 0c1.7 0 3 1.3 3 3s-1.3 3-3 3c-1.1 0-2.1-.6-2.7-1.5L13.9 6l1.4-2c.6-.9 1.6-1.5 2.7-1.5z"/></svg></span><span class="lbl">Ways to wear</span></div>
@@ -3432,7 +3468,7 @@ function openFilters(){const d=document.getElementById("fdrawer");if(d.classList
 function fdUpdateCount(){const el=document.getElementById("fdapply-n");if(el)el.textContent=(window._gridList||[]).length;}
 function applyFiltersAndClose(){closeFilters();const shop=document.getElementById("shop");if(shop)setTimeout(()=>shop.scrollIntoView({behavior:"smooth",block:"start"}),180);}
 function closeFilters(){const d=document.getElementById("fdrawer");if(!d.classList.contains("op"))return;d.classList.remove("op");d.inert=true;document.getElementById("fscrim").classList.remove("op");unlockScroll();layDone("filters");}
-function showAF(){const tags=[];if(fCat!=="All")tags.push({l:fCat,c:()=>setCat("All")});fSizes.forEach(s=>tags.push({l:"Size: "+s,c:()=>togFS(s)}));fFits.forEach(f=>tags.push({l:f,c:()=>togFF(f)}));if(fShade){const s=SHADES.find(x=>x.k===fShade);tags.push({l:s?s.n:"Colour",c:()=>pickShade(fShade)});}if(fMaxPrice<5000)tags.push({l:"Under "+inr(fMaxPrice),c:()=>{fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";renderGrid();showAF();}});const chipsHTML=tags.map((t,i)=>`<div class="aft">${t.l} <span class="afx" onclick="cAF(${i})">×</span></div>`).join("");const viewAllHTML=tags.length?`<button class="btn btn-attract" style="font-size:12px;padding:8px 16px;margin-left:4px" onclick="clearAllFilters()">View all ${products.filter(p=>!isSold(p)).length} styles →</button>`:'';document.getElementById("active-filters").innerHTML=chipsHTML+viewAllHTML;const bot=document.getElementById("active-filters-bottom");if(bot)bot.innerHTML=viewAllHTML;window._afc=tags.map(t=>t.c);}
+function showAF(){const tags=[];if(fCat!=="All")tags.push({l:fCat,c:()=>setCat("All")});fSizes.forEach(s=>tags.push({l:"Size: "+s,c:()=>togFS(s)}));if(fFits.length>1||fSizes.length||fShade||fMaxPrice<5000)fFits.forEach(f=>tags.push({l:f,c:()=>togFF(f)}));if(fShade){const s=SHADES.find(x=>x.k===fShade);tags.push({l:s?s.n:"Colour",c:()=>pickShade(fShade)});}if(fMaxPrice<5000)tags.push({l:"Under "+inr(fMaxPrice),c:()=>{fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";renderGrid();showAF();}});const chipsHTML=tags.map((t,i)=>`<div class="aft">${t.l} <span class="afx" onclick="cAF(${i})">×</span></div>`).join("");const viewAllHTML=tags.length?`<button class="btn btn-attract" style="font-size:12px;padding:8px 16px;margin-left:4px" onclick="clearAllFilters()">Clear all</button>`:'';document.getElementById("active-filters").innerHTML=chipsHTML+viewAllHTML;const bot=document.getElementById("active-filters-bottom");if(bot)bot.innerHTML=viewAllHTML;window._afc=tags.map(t=>t.c);}
 function cAF(i){if(window._afc&&window._afc[i])window._afc[i]();}
 
 // GRID
@@ -3524,8 +3560,7 @@ window.pickFitTab=function(fit){
   document.getElementById("price-slider").value=5000;
   document.getElementById("price-val").textContent="Under \u20B95,000";
   setCat("All");buildFilterUI();renderGrid();
-  const shop=document.getElementById("shop");
-  if(shop)shop.scrollIntoView({behavior:"smooth",block:"start"});
+  goTo("#shop");
 };
 window.clearFitTab=function(){
   fFits=[];buildFilterUI();renderGrid();showAF();
@@ -5102,13 +5137,35 @@ function getOosMessage(p,size){
 }
 /* Real numbers for one jean, read from its own measurement line. Anything missing or
    outside a believable range is left out, never guessed. */
-function fitNums(p){
-  const t=String((p&&p.desc)||""),num=(m,lo,hi)=>{const v=m?parseFloat(m[1]):NaN;return v>=lo&&v<=hi?v:null;};
-  return {hem:num(t.match(/Leg\s*(?:Opening|Bottom)\s*:?\s*([\d.]+)/i),10,30),length:num(t.match(/Length\s*:?\s*([\d.]+)/i),36,48)};
+/* One measurement out of a jean's own description, by size. Our lines are typed many ways:
+   43 | 42 (all size) | (42" size 28/30)(43" size 32/34) | 43" (Size 28) 44" (Size 30/32) | size 36 = 25 */
+function _bySize(t,label,lo,hi){
+  const m=t.match(new RegExp(label+"\\s*:?\\s*([^!]{0,120})","i"));if(!m)return null;
+  const seg=m[1].split(/Length|Leg\s*Opening|\.\s|\.$/i)[0].replace(/size\s*([\d\/]+)\s*=\s*([\d.]+)/ig,"$2 size $1");
+  const by={},vals=[];let cur=null;
+  for(const x of seg.match(/\d+(?:\.\d+)?/g)||[]){const v=parseFloat(x);
+    if(v>=lo&&v<=hi){cur=v;vals.push(v);}else if(cur!==null&&v>=26&&v<=40&&v%1===0)by[v]=cur;else break;}
+  if(!vals.length)return null;
+  return {by,lo:Math.min(...vals),hi:Math.max(...vals)};
+}
+const _sizeNum=(r,size)=>!r?null:size&&r.by[size]?r.by[size]:r.lo===r.hi?r.lo:null;     // exact, or nothing
+const _sizeTxt=(r,size)=>{const v=_sizeNum(r,size);return v?v+"″":_rngTxt(r);};           // exact, or this jean's own range
+/* Real numbers for one jean, read from its own measurement line. Missing stays missing. */
+function fitNums(p,size){
+  const t=String((p&&p.desc)||"");
+  let hem=_bySize(t,"Leg\\s*(?:Opening|Bottom)",10,27);
+  if(!hem){const m=t.match(/([\d.]+)\s*(?:"|″|inch(?:es)?)\s*leg\s*(?:opening|bottom)/i),v=m?parseFloat(m[1]):0;if(v>=10&&v<=27)hem={by:{},lo:v,hi:v};}
+  let len=_bySize(t,"Length",39,48);
+  const only=t.match(/only size (\d{2}) has ([\d.]+)\s*length/i);if(len&&only)len.by={[only[1]]:parseFloat(only[2])};
+  const pick=q=>q?_sizeNum(q,size)||(q.lo+q.hi)/2:null;
+  return {hem:pick(hem),length:pick(len),hemR:hem,lenR:len};
 }
 function sizeCardHTML(p,size,isOos){
   const n=fitNums(p),rec=size?getSizeRec(p,size):null,row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
-  const nums=(rec?row("Waist",rec.waist+"″"):"")+(n.hem?row("Leg opening",n.hem+"″"):"")+(n.length?row("Length",n.length+"″"):"");
+  // Length is always answered: this jean's own, or the range of the same cut (said so), or a way to ask.
+  const cut=n.lenR?null:cutNums(p.fit).length;
+  const len=n.lenR?_sizeTxt(n.lenR,size):cut?_rngTxt(cut):p.fit&&!/t-?shirt/i.test(p.category||"")?`<a href="https://wa.me/919990905969?text=${encodeURIComponent("Hi! Length kitni hai: "+dispName(p)+(size?", size "+size:"")+" https://365dropstore.com"+pUrl(p.id))}" target="_blank" rel="noopener">Ask us</a>`:"";
+  const nums=(rec?row("Waist",rec.waist+"″"):"")+(n.hemR?row("Leg opening",_sizeTxt(n.hemR,size)):"")+(len?row("Length",len):"")+(cut?`<dd class="holo-note">Usual length for our ${_revEsc(p.fit)}</dd>`:"");
   if(!size)return `<div class="holo-t"><b class="holo-h">${_revEsc(p.fit||"This cut")}</b><p>Pick a size to see it on this cut.</p>${nums?`<dl class="holo-n">${nums}</dl>`:""}</div>`;
   const best=rec&&rec.bestFor?`<p>${_revEsc(rec.bestFor)}${/\d$/.test(rec.bestFor)?"″":""}</p>`:"";
   if(!rec&&!nums&&!isOos)return "";
@@ -5240,15 +5297,13 @@ function renderNewArrivals(){
     items=products.filter(p=>(p.images||[]).length&&!isSold(p))
       .sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,8);
   }
-  const rail=document.getElementById("hero-rail");
-  if(items.length<1){sec.style.display="none";if(rail)rail.innerHTML="";return;}
+  if(items.length<1){sec.style.display="none";return;}
   sec.style.display="";
   // Things people can buy first, sold out ones last.
   items=items.filter(p=>!isSold(p)).concat(items.filter(p=>isSold(p)));
   strip.innerHTML=items.map(p=>railItemHTML(p,320)).join("");
-  if(rail)rail.innerHTML=items.map((p,i)=>railItemHTML(p,320,i<3)).join("");
 }
-// One small product link, used by New Arrivals, the phone hero rail and Recently viewed.
+// One small product link, used by New Arrivals and Recently viewed.
 function railItemHTML(p,w,eager){
   return `<a class="rv-item" href="${pUrl(p.id)}" onclick="return openFromLink(event,'${p.id}')" draggable="false"><img src="${_ix((p.images||[])[0]||'',w||320)}" alt="" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async" draggable="false"/><span class="rv-name">${dispName(p)}</span><span class="rv-price">${isSold(p)?'Sold out':inr(eff(p))}</span></a>`;
 }
@@ -6390,7 +6445,8 @@ function applyPalette(){
   document.documentElement.style.setProperty('--glow',p.glow);
   // Hero gradient bg
   const hero=document.getElementById('hero');
-  if(hero)hero.style.background=`linear-gradient(180deg,${p.herotop} 0%,${hexDarken(p.herotop,8)} 100%)`;
+  // Plain white, unless the owner has picked a hero colour of their own (the saved off-white was only the old default).
+  if(hero)hero.style.background=/^#f8f7f4$/i.test(p.herotop||"")?"#FFFFFF":`linear-gradient(180deg,${p.herotop} 0%,${hexDarken(p.herotop,8)} 100%)`;
   // Buttons
   document.querySelectorAll('.btn-w').forEach(b=>{b.style.background=p.btn;b.style.color=isLight(p.btn)?'#141312':'#F8F7F4';});
   // Hero gradient text
@@ -6420,8 +6476,9 @@ function _rng(a){return a.length?{lo:Math.min(...a),hi:Math.max(...a),mid:a.slic
 function _rngTxt(r){return r?(r.lo===r.hi?r.lo:r.lo+"–"+r.hi)+"″":"";}
 // What this shop really stocks in a cut. Missing numbers stay missing.
 function cutNums(f){
-  const n=products.filter(p=>ffInGrid(p)&&p.fit===f&&!isSold(p)).map(fitNums);
-  return {hem:_rng(n.map(x=>x.hem).filter(Boolean)),length:_rng(n.map(x=>x.length).filter(Boolean))};
+  const n=products.filter(p=>ffInGrid(p)&&p.fit===f&&!isSold(p)).map(p=>fitNums(p));
+  const all=k=>_rng(n.flatMap(x=>x[k]?[x[k].lo,x[k].hi]:[]));
+  return {hem:all("hemR"),length:all("lenR")};
 }
 const FL={cut:"Wide-Leg",waist:32,touched:false,holo:null,on:false,save:0};
 function _flPut(el,pt,dx){
@@ -6483,7 +6540,7 @@ function fitLabInit(){
 }
 /* Product page: the same drawing for this jean, in the size that is picked. */
 let _moHolo=null,_moHoloT=0;
-function _moShape(p,size){const n=fitNums(p),r=size?getSizeRec(p,size):null;return FitHolo.shapeFor(p.fit,{waist:r?r.waist:null,hem:n.hem,length:n.length});}
+function _moShape(p,size){const n=fitNums(p,size),r=size?getSizeRec(p,size):null;return FitHolo.shapeFor(p.fit,{waist:r?r.waist:null,hem:n.hem,length:n.length});}
 function moHoloMount(p){
   moHoloDestroy();if(!document.getElementById("mo-holo-c")||!p.fit)return;
   if(FL.holo)FL.holo.pause();                        // never two running at once
