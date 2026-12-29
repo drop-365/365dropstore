@@ -2277,21 +2277,21 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 #active-filters-bottom{display:none!important}
 .shop .ugc-grid>*{background-color:#F0F0F0}
 /* phone: keep the home photo's space from the first moment, so nothing jumps when it arrives */
-@media(max-width:860px){.showcase.grid-mode:has(.hgrid:empty) .hgrid{aspect-ratio:4/5;height:auto}}
 .shop .hgrid:empty{background:#F3F3F3;box-shadow:none!important}
 
-/* Desktop: a hero clip is a tall phone video. Filling half the screen cropped it to a square and showed
-   one leg; now it keeps its own 9:16 shape, whole, on the white page. */
-@media(min-width:861px){
-  .shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){background:#FFFFFF;justify-content:center;padding:28px max(28px,calc((100vw - var(--max))/2 + 28px)) 28px 0}
-  .shop .showcase.grid-mode:has(.tile-video:only-child),.shop .showcase.grid-mode:has(.hgrid:empty){position:relative;inset:auto;width:min(100%,calc((100svh - 160px)*9/16),540px);min-width:280px;aspect-ratio:9/16}
-  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid,.shop .showcase.grid-mode:has(.tile-video:only-child) .tile{border-radius:18px}
-  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid{box-shadow:0 24px 60px -24px rgba(20,19,18,.35)}
-  .shop .showcase.grid-mode:has(.tile-video:only-child) .vbuy{right:16px;bottom:16px}
-  .shop .showcase.grid-mode:has(.tile-video:only-child) .vsound{left:16px;bottom:16px}
-  .shop .showcase.grid-mode:has(.tile-video:only-child) .vig{right:16px;top:16px}
-}
-@media(min-width:769px) and (max-width:860px){.shop .hright{background:#FFFFFF;padding-top:0}}
+/* ===== HERO VIDEO: one size rule for every device =====
+   The clip is a tall phone video and is always shown whole, 9:16. These are the shop's original sizes
+   (before 29 Dec 2026), which the founder asked to keep the same on web, iPhone and Android:
+   82% of its half of the page, 520px at most; 96% of the width on phones. Do not crop or cap by height. */
+.shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){background:#FFFFFF;justify-content:center;min-height:0;padding:28px 0}
+.shop .showcase.grid-mode:has(.tile-video:only-child),.shop .showcase.grid-mode:has(.hgrid:empty){position:relative;inset:auto;width:82%;max-width:520px;min-width:0;aspect-ratio:9/16}
+@media(max-width:640px){.shop .showcase.grid-mode:has(.tile-video:only-child),.shop .showcase.grid-mode:has(.hgrid:empty){width:96%;max-width:520px}}
+.shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid,.shop .showcase.grid-mode:has(.hgrid:empty) .hgrid{width:100%;height:100%;aspect-ratio:auto;grid-template:1fr/1fr;border-radius:16px;box-shadow:0 24px 60px -24px rgba(20,19,18,.35)}
+.shop .showcase.grid-mode:has(.tile-video:only-child) .tile{border-radius:12px}
+.shop .showcase.grid-mode:has(.tile-video:only-child) .vbuy{right:16px;bottom:16px}
+.shop .showcase.grid-mode:has(.tile-video:only-child) .vsound{left:16px;bottom:16px}
+.shop .showcase.grid-mode:has(.tile-video:only-child) .vig{right:16px;top:16px}
+@media(max-width:860px){.shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){padding:4px 0 28px}}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -3650,7 +3650,7 @@ function renderHeroGrid(){
       const igBtn=reelUrl?`<div class="vig" onclick="event.stopPropagation();window.open('${reelUrl.replace(/'/g,"\\'")}','_blank','noopener')" title="View on Instagram">${IG_ICON}</div>`:"";
       const buyBtn=p?`<div class="vbuy" onclick="event.stopPropagation();openMo('${pidSafe}')">Buy Now</div>`:"";
       return`<div class="tile tile-video${featCls(true)}" onclick="toggleTileVideo(event,this)">
-        <video muted loop playsinline preload="none" poster="${_ixs((p&&p.images&&p.images[0])||'',innerWidth<=860?innerWidth:innerWidth/2,76).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
+        <video muted loop playsinline preload="none" poster="${_ixs((p&&p.images&&p.images[0])||'',Math.min(520,innerWidth*(innerWidth<=640?.96:innerWidth<=860?.82:.4)),80).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
         <div class="vplay" onclick="toggleTileVideo(event,this)">${PLAY_ICON}</div>
         <div class="vsound" onclick="toggleTileSound(event,this)">${SOUND_OFF_ICON}</div>
         ${igBtn}
