@@ -1887,7 +1887,7 @@ html{scroll-padding-top:63px}
   #hero .hero-trust{margin:0 0 26px}
   #hero .hctas .btn{font-size:15px;min-height:54px}
 }
-/* one clip in the hero grid: let it fill its half of the screen */
+/* one clip in the hero grid */
 .hright{border-left:0;background:#141312}
 .showcase{animation:none}
 @media(min-width:861px){
@@ -2278,6 +2278,19 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 .shop .ugc-grid>*{background-color:#F0F0F0}
 /* phone: keep the home photo's space from the first moment, so nothing jumps when it arrives */
 @media(max-width:860px){.hright:has(.hgrid:empty){min-height:125vw}.showcase:has(.hgrid:empty){visibility:hidden}}
+
+/* Desktop: a hero clip is a tall phone video. Filling half the screen cropped it to a square and showed
+   one leg; now it keeps its own 9:16 shape, whole, on the white page. */
+@media(min-width:861px){
+  .shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){background:#FFFFFF;justify-content:center;padding:28px max(28px,calc((100vw - var(--max))/2 + 28px)) 28px 0}
+  .shop .showcase.grid-mode:has(.tile-video:only-child),.shop .showcase.grid-mode:has(.hgrid:empty){position:relative;inset:auto;width:min(100%,calc((100svh - 160px)*9/16),540px);min-width:280px;aspect-ratio:9/16}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid,.shop .showcase.grid-mode:has(.tile-video:only-child) .tile{border-radius:18px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid{box-shadow:0 24px 60px -24px rgba(20,19,18,.35)}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vbuy{right:16px;bottom:16px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vsound{left:16px;bottom:16px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vig{right:16px;top:16px}
+}
+@media(min-width:769px) and (max-width:860px){.shop .hright{background:#FFFFFF;padding-top:0}}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
