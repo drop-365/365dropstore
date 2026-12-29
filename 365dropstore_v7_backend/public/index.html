@@ -31,7 +31,7 @@
      it, see sbReady) and Razorpay is fetched when the bag opens (loadRazorpay). -->
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<script>window.__sbLib=new Promise(function(done){window.__sbLibDone=done;setTimeout(done,12000);});</script>
+<script>window.__sbLib=new Promise(function(done){window.__sbLibDone=done;});</script>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0" onload="__sbLibDone()" onerror="__sbLibDone()"></script>
 <link rel="canonical" href="https://365dropstore.com/"/>
 <style>
@@ -1825,7 +1825,8 @@ html{scroll-padding-top:63px}
 /* header: one fixed height, so sticking to the top never moves the page */
 .nav,header.sc .nav{height:64px}
 .nbrand{color:inherit}
-.nlinks a,.nlinks button{font-size:14px;color:#CFCAC2;min-height:44px;display:inline-flex;align-items:center}
+.nlinks a,.nlinks button{font-size:14px;color:#CFCAC2;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+@media(max-width:860px){.nlinks{gap:0}.nlinks a,.nlinks button{padding:7px 9px}}
 @media(max-width:768px){.nav,header.sc .nav{height:58px}}
 
 /* menu */
@@ -1945,8 +1946,8 @@ html{scroll-padding-top:63px}
 .fl-ans{padding:18px 0 20px;min-height:118px;color:#CFCAC2;font-size:15px;line-height:1.6}
 .fl-ans b{color:#F8F7F4;font-weight:600}
 .fl-big{font-size:22px;font-weight:700;color:#F8F7F4;line-height:1.3;margin-bottom:2px}
-.fl-go{width:100%;background:#E0432F;color:#fff;font-size:16px;font-weight:700;min-height:54px}
-.fl-go:hover{background:#C0392B}
+.fl-go{width:100%;background:#C0392B;color:#fff;font-size:16px;font-weight:700;min-height:54px}
+.fl-go:hover{background:#A32A1D}
 .fl-note{font-size:13px;color:#A8A39B;margin-top:14px}
 .fitlab :focus-visible{outline-color:#F8F7F4}
 @media(max-width:900px){
@@ -2086,7 +2087,7 @@ button.mo-exp-row{width:100%;text-align:left;min-height:52px}
 .cdhead{padding:10px 12px 10px 20px;min-height:64px}
 .cdhead h3{font-weight:400;letter-spacing:.02em;font-size:24px}
 .cdclose{width:44px;height:44px;border:0;color:#141312;font-size:26px}
-.ck-steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:12px 20px 0;font-size:13px;color:#6F6A63}
+.ck-steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:12px 20px 10px;border-bottom:1px solid rgba(20,19,18,.1);font-size:13px;color:#6F6A63}
 .ck-steps li{border-top:3px solid rgba(20,19,18,.14);padding-top:6px}
 .ck-steps .on,.ck-steps .done{border-color:#141312;color:#141312}
 .ck-steps .on{font-weight:700}
@@ -2110,7 +2111,7 @@ button.mo-exp-row{width:100%;text-align:left;min-height:52px}
 .cdnote{font-size:13px;line-height:1.45;color:#5C5750;margin-top:10px}
 .ck-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:10px;background:#141312;color:#F8F7F4;font-size:16px;font-weight:700;transition:transform .3s cubic-bezier(.22,1.1,.36,1),background .2s}
 .ck-go:hover{background:#2A2826}.ck-go:active{transform:scale(.975)}.ck-go:disabled{opacity:.55}
-.ckview-details,.ckview-review{padding:14px 20px 0}
+.ckview-details,.ckview-review{padding:6px 20px 0}
 .ckview-details{gap:16px}
 .ckback{min-height:44px;font-size:14px;color:#3A3733;font-weight:600}
 .ckfield{font-size:14px}
@@ -2190,6 +2191,7 @@ details.faq-item{padding:0;border-radius:12px;align-self:start}
 }
 @media(prefers-reduced-motion:reduce){
   #mbnav,.cdrawer,.szs,.szs-wrap,.sticky-buy-bar{transition:none!important}
+  .mtrack,.revsum::before,[class*="dsp-"],[class*="dsp-"] *{animation:none!important}
 }
 
 @media(max-width:380px){
@@ -2197,6 +2199,25 @@ details.faq-item{padding:0;border-radius:12px;align-self:start}
   .psizes{gap:4px}.sz{padding:3px 5px}
   .fl-tag{font-size:13.5px}
 }
+.fdrawer{max-width:88vw}
+.psold{font-size:14px;color:#5C5750}
+.fitlab.wait .fl-waist,.fitlab.wait .fl-go{opacity:.35;pointer-events:none}
+/* small laptops: the wall calendar hangs beside the intro, so the intro keeps clear of it */
+@media(min-width:1100px) and (max-width:1439px){#hero .hsub{max-width:350px}}
+.np{color:#5C5750;font-size:16px}
+.np .ffb-edit{font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px}
+.moadd:disabled{opacity:1!important;color:#5C5750;background:#E4E0D9}
+/* someone opening a jean from a link: not the home page first, then the jean */
+.p-wait body::after{content:"Opening your jeans";position:fixed;inset:0;z-index:480;display:grid;place-content:center;background:#F4F1EC;color:#5C5750;font:500 16px/1.4 var(--bod)}
+/* iPhone: the strip under the bag (Safari's toolbar, the gap above the keyboard) belongs to the bag too */
+@media(max-width:640px){
+  .cdrawer{border-left:0}.cdrawer.op{box-shadow:0 50vh 0 0 var(--bg)}
+  body:has(#cdrawer.op)>section,body:has(#cdrawer.op)>.mq,body:has(#cdrawer.op)>footer{visibility:hidden;transition:visibility 0s .35s}
+}
+#cdrawer:focus,#order-tracker-overlay:focus{outline:none}
+.ck-ferr{display:block;margin-top:6px;font-size:14px;font-weight:600;color:#A32A1D}
+/* tablets: leave room for the name and price under the photo */
+@media(min-width:641px) and (max-width:900px){.ov.as-page .mocar-imgs{aspect-ratio:auto;height:66vh}.ov.as-page .mocar-imgs .mo-track img{object-fit:cover;object-position:50% 80%}}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -2357,6 +2378,7 @@ fbq('track','PageView');
 <script>window._pendingProductId=null;window._pendingReviewId=null;(function(){try{var h=location.hash||"";var pn=location.pathname||"";var adm=h.indexOf("admin-")!==-1||/^\/admin\/?$/.test(pn);var isProd=h.indexOf("product-")!==-1;var isReview=h.indexOf("review-")!==-1;var isCleanUrl=pn.indexOf("/p/")===0&&pn.length>3;if(isCleanUrl){window._pendingProductId=decodeURIComponent(pn.replace("/p/","").trim());}var last=parseInt(localStorage.getItem("ds_boot_ts")||"0",10);var fresh=(Date.now()-last)>43200000;var seen=false;try{seen=sessionStorage.getItem("ds_bi")==="1";}catch(e){}window._biSkip=!!(adm||isProd||isReview||isCleanUrl||!fresh||seen||/[?&](fbclid|gclid|utm_)/.test(location.search));}catch(e){window._biSkip=true;}
 try{var bt=document.getElementById("bootterm");if(bt){bt.remove();}}catch(e2){}
 if(isProd){window._pendingProductId=decodeURIComponent(h.replace("#product-","").trim());history.replaceState(null,"",location.pathname);}
+if(/^\/p\/[^/]/.test(location.pathname)){const c=document.documentElement.classList;c.add("p-wait");setTimeout(()=>c.remove("p-wait"),6000);}
 if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").trim();history.replaceState(null,"",location.pathname);}
 })();</script>
 
@@ -2507,7 +2529,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
 
 <!-- filter drawer -->
 <div class="fscrim" id="fscrim" onclick="closeFilters()"></div>
-<aside class="fdrawer" id="fdrawer">
+<aside class="fdrawer" id="fdrawer" role="dialog" aria-modal="true" aria-label="Filters" inert>
   <div class="fdhead"><h3>FILTERS</h3><button type="button" class="fdx" onclick="closeFilters()" aria-label="Close filters">✕</button></div>
   <div class="fdbody">
     <div class="fsec"><h4>SIZE</h4><div class="fchips" id="flt-sizes"></div></div>
@@ -2750,7 +2772,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
 </script>
 
 <!-- fit hologram: a cut drawn from this shop's own measurements. Script: see "FIT LAB" -->
-<section class="fitlab" id="fit" aria-labelledby="fit-h"><div class="w fl-in">
+<section class="fitlab wait" id="fit" aria-labelledby="fit-h"><div class="w fl-in">
   <div class="fl-stage" id="fl-stage">
     <canvas id="fl-canvas" width="320" height="400" role="img" aria-label="Drawing of the selected cut"></canvas>
     <span class="fl-hint" id="fl-hint" hidden>Drag to turn</span><span class="fl-tag" id="fl-t-waist" hidden></span><span class="fl-tag" id="fl-t-hem" hidden></span><span class="fl-tag" id="fl-t-len" hidden></span>
@@ -2763,7 +2785,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
       <span id="fl-wl">Your waist</span>
       <div class="fl-step"><button type="button" id="fl-minus" aria-label="Waist, half an inch smaller">−</button><output id="fl-w" aria-labelledby="fl-wl">32″</output><button type="button" id="fl-plus" aria-label="Waist, half an inch bigger">+</button></div>
     </div>
-    <div class="fl-ans" id="fl-ans" aria-live="polite"></div>
+    <div class="fl-ans" id="fl-ans" aria-live="polite"><p>Loading the jeans, one moment.</p></div>
     <a class="btn fl-go" id="fl-go" href="/#shop">Shop this cut</a>
     <p class="fl-note">Measurements are from the jeans in this shop. The outline is a drawing, not a photo.</p>
   </div>
@@ -2786,7 +2808,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
   </div>
   <div class="afs" id="active-filters"></div>
   <div class="ff-bar" id="ff-bar" hidden></div>
-  <div class="pgrid sr" id="pgrid"></div>
+  <div class="pgrid sr" id="pgrid"><div class="np">Loading the jeans, one moment.</div></div>
   <div id="load-more-wrap" style="text-align:center;padding:24px 0"></div>
   <div class="afs" id="active-filters-bottom" style="justify-content:center;margin-top:24px"></div>
 </div></section>
@@ -2911,7 +2933,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
 
 <!-- cart -->
 <div class="cscrim" id="cscrim" onclick="closeCart()"></div>
-<aside class="cdrawer" id="cdrawer" role="dialog" aria-modal="true" aria-labelledby="cdtitle" inert>
+<aside class="cdrawer" id="cdrawer" role="dialog" aria-modal="true" aria-labelledby="cdtitle" tabindex="-1" inert>
   <div class="cdhead"><h3 id="cdtitle">YOUR BAG</h3><button class="cdclose" onclick="closeCart()" aria-label="Close bag">×</button></div>
   <ol class="ck-steps" id="ck-steps"><li>Bag</li><li>Details</li><li>Pay</li></ol>
   <div id="ckview-bag" class="ckview active">
@@ -2998,7 +3020,7 @@ const ALL_SIZES=["28","30","32","34","36","S","M","L","XL","XXL"];
 
 // DEFAULT DATA
 const DP=[];
-const DR=[{id:"R1",stars:5,text:"The wide-leg fit is exactly what I wanted. Quality way above the price. Heavyweight denim that actually lasts.",who:"Aryan M.",where:"Delhi"},{id:"R2",stars:5,text:"Denim feels premium and heavy. Got compliments the same day I wore it. Delivered in 4 days.",who:"Simran K.",where:"Gurgaon"},{id:"R3",stars:5,text:"Small brand, real founder. Replied on WhatsApp instantly. Will order every drop.",who:"Rohit V.",where:"Noida"}];
+const DR=[];   // no built-in reviews: only what the shop has really received is ever shown
 const DSite={ann:"Free shipping across India",heroH1:"365 DROP|STORE|",heroSub:"Premium denim, picked and wear-tested by us in Delhi. Wide-leg, baggy, straight. Dropped limited, worn everywhere.",heroP1:"DR-001",heroP2:"DR-003",trust:"📦|Pan India|3-5 day delivery\n💰|Partial COD|₹199 now, rest on delivery\n✆|WhatsApp Orders|Direct with founder\n📹|Size Exchange|7 days · from ₹199 · unboxing video",edH2:"Small runs. No compromise.",edP:"Every drop is small on purpose. Some fits come back, most don't. Get drop alerts on WhatsApp.",storyH2:"Started in a bedroom. Worn everywhere.",storyP1:"365 Drop Store started the way real things do — one person, no safety net, and zero tolerance for the same five fits everyone else was selling.",storyP2:"Heavy washes. Honest cuts. Limited drops. You're not buying mass production — you're buying the drop.",shipping:"Delivery in 3-5 working days|Free shipping all over India|Only damaged or defective items can be returned|Unboxing video required for all return claims|Size exchange ₹199 in Delhi NCR, ₹299 rest of India|Item must be returned in original condition|Check size before ordering",marquee:"365 DROP|CLOTHING OR NOTHING|PREMIUM DENIM|DELHI DROPS|LIMITED RUNS",stats:"365|Days dropping,\u221E|Ways to wear,5.0★|Google rating",phone:"+91 9990905969",email:"365dropstore@gmail.com",address:"E-42/2A Subhash Vihar, Delhi 110053",insta:"https://instagram.com/365dropstore",fb:"https://facebook.com/fazalsaifi2"};
 const DBanner={text:"🔥 FLASH SALE — First 200 orders get ₹200 OFF. Use code DROP200 on WhatsApp.",show:false};
 const DFits=["Baggy","Straight","Slim","Oversized","Cargo","Wide-Leg","Relaxed"];
@@ -3183,11 +3205,30 @@ function unlockScroll(){_scrollLockCount=Math.max(0,_scrollLockCount-1);if(_scro
 // failed to fire, a state we didn't anticipate), force it back to zero
 // rather than leaving the page stuck.
 function forceUnlockScroll(){_scrollLockCount=0;document.documentElement.style.overflow="";}
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){forceUnlockScroll();if(document.getElementById("lb").classList.contains("op")){lbClose();return;}if(document.getElementById("sviewer").classList.contains("op")){svClose();return;}closeSrch();closeMo();closeCart();closeFilters();}if(document.getElementById("lb").classList.contains("op")){if(e.key==="ArrowLeft")lbNav(-1);if(e.key==="ArrowRight")lbNav(1);}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){forceUnlockScroll();if(document.getElementById("lb").classList.contains("op")){lbClose();return;}if(document.getElementById("sviewer").classList.contains("op")){svClose();return;}closeMob();closeSrch();closeMo();closeCart();closeFilters();}if(document.getElementById("lb").classList.contains("op")){if(e.key==="ArrowLeft")lbNav(-1);if(e.key==="ArrowRight")lbNav(1);}});
 window.addEventListener("hashchange",chkRoute);chkRoute();
 if(siteContent.edImg&&!(siteContent.edImgs&&siteContent.edImgs.length))siteContent.edImgs=[siteContent.edImg];if(siteContent.stImg&&!(siteContent.stImgs&&siteContent.stImgs.length))siteContent.stImgs=[siteContent.stImg];
 applySiteContent();applyBanner();renderStoriesRail();
-function goTo(sel){const el=document.querySelector(sel);if(el)el.scrollIntoView({behavior:_calm()?"auto":"smooth"});}
+/* Scroll to a section and make sure we got there. On the way down the grid used to load more
+   jeans above the target, so "Reviews" stopped in the middle of the shop. */
+var _goRun=0;
+function goTo(sel){
+  const el=document.querySelector(sel);if(!el)return;
+  const run=++_goRun,t0=Date.now(),stop=()=>{if(run===_goRun)_goRun++;_lmBusy=false;off();},
+    off=()=>["touchstart","wheel","keydown"].forEach(n=>window.removeEventListener(n,stop));
+  _lmBusy=true;["touchstart","wheel","keydown"].forEach(n=>window.addEventListener(n,stop,{passive:true}));
+  el.scrollIntoView({behavior:_calm()?"auto":"smooth"});
+  let last=-1,still=0;
+  const look=()=>{
+    if(run!==_goRun)return;
+    still=scrollY===last?still+1:0;last=scrollY;
+    if(still<8&&Date.now()-t0<4000){requestAnimationFrame(look);return;}
+    const pad=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+    if(Math.abs(el.getBoundingClientRect().top-pad)>30)el.scrollIntoView({behavior:"auto"});
+    off();setTimeout(()=>{if(run===_goRun)_lmBusy=false;},400);
+  };
+  requestAnimationFrame(look);
+}
 function _calm(){return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches);}
 /* Links in the header, menu, footer and on every jean are real links, so they can be
    opened in a new tab, long-pressed and crawled. A plain tap is handled in place. */
@@ -3212,7 +3253,8 @@ function applySiteContent(){
   const ann=document.getElementById("ann-bar");if(ann)ann.textContent=s.ann||DSite.ann;
   if(typeof buildTopbar==="function")buildTopbar();
   const h1=document.getElementById("hero-h1");
-  if(h1&&s.heroH1){const parts=(s.heroH1||"CLOTHING|OR NOTHING|").split("|");h1.innerHTML=parts.map((p,i)=>i===0?`<span class="hero-gradient">${p}</span>`:`<span>${p}</span>`).join("");}
+  // The fit pages arrive with their own heading from the server: leave it for search engines.
+  if(h1&&s.heroH1&&!/^\/(wide-leg|straight)-jeans\/?$/.test(location.pathname||"")){const parts=(s.heroH1||"CLOTHING|OR NOTHING|").split("|");h1.innerHTML=parts.map((p,i)=>i===0?`<span class="hero-gradient">${p}</span>`:`<span>${p}</span>`).join("");}
   const hs=document.getElementById("hero-sub");if(hs)hs.textContent=s.heroSub||DSite.heroSub;
   const edH=document.getElementById("ed-h2");if(edH)edH.textContent=s.edH2||DSite.edH2;
   const edP=document.getElementById("ed-p");if(edP)edP.textContent=s.edP||DSite.edP;
@@ -3364,10 +3406,10 @@ function togFF(f){if(fFits.includes(f))fFits=fFits.filter(x=>x!==f);else fFits.p
 function updatePrice(v){fMaxPrice=Number(v);document.getElementById("price-val").textContent="Under "+inr(v);renderGrid();showAF();fdUpdateCount();}
 function setCat(c){fCat=c;["all","jeans","t-shirts"].forEach(id=>{const b=document.getElementById("fb-"+id);if(b)b.classList.remove("act");});const bt=document.getElementById("fb-"+c.toLowerCase().replace(/\s+/g,"-"));if(bt)bt.classList.add("act");renderGrid();showAF();}
 function clearAllFilters(){fCat="All";fSizes=[];fFits=[];fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";setCat("All");buildFilterUI();fdUpdateCount();renderGrid();showAF();}
-function openFilters(){document.getElementById("fdrawer").classList.add("op");document.getElementById("fscrim").classList.add("op");fdUpdateCount();}
+function openFilters(){const d=document.getElementById("fdrawer");if(d.classList.contains("op"))return;d.inert=false;d.classList.add("op");document.getElementById("fscrim").classList.add("op");lockScroll();layOpen("filters",closeFilters,d.querySelector(".fdx"));fdUpdateCount();}
 function fdUpdateCount(){const el=document.getElementById("fdapply-n");if(el)el.textContent=(window._gridList||[]).length;}
 function applyFiltersAndClose(){closeFilters();const shop=document.getElementById("shop");if(shop)setTimeout(()=>shop.scrollIntoView({behavior:"smooth",block:"start"}),180);}
-function closeFilters(){document.getElementById("fdrawer").classList.remove("op");document.getElementById("fscrim").classList.remove("op");}
+function closeFilters(){const d=document.getElementById("fdrawer");if(!d.classList.contains("op"))return;d.classList.remove("op");d.inert=true;document.getElementById("fscrim").classList.remove("op");unlockScroll();layDone("filters");}
 function showAF(){const tags=[];if(fCat!=="All")tags.push({l:fCat,c:()=>setCat("All")});fSizes.forEach(s=>tags.push({l:"Size: "+s,c:()=>togFS(s)}));fFits.forEach(f=>tags.push({l:f,c:()=>togFF(f)}));if(fMaxPrice<5000)tags.push({l:"Under "+inr(fMaxPrice),c:()=>{fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";renderGrid();showAF();}});const chipsHTML=tags.map((t,i)=>`<div class="aft">${t.l} <span class="afx" onclick="cAF(${i})">×</span></div>`).join("");const viewAllHTML=tags.length?`<button class="btn btn-attract" style="font-size:12px;padding:8px 16px;margin-left:4px" onclick="clearAllFilters()">View all ${products.filter(p=>!isSold(p)).length} styles →</button>`:'';document.getElementById("active-filters").innerHTML=chipsHTML+viewAllHTML;const bot=document.getElementById("active-filters-bottom");if(bot)bot.innerHTML=viewAllHTML;window._afc=tags.map(t=>t.c);}
 function cAF(i){if(window._afc&&window._afc[i])window._afc[i]();}
 
@@ -3464,7 +3506,7 @@ window.pickFitTab=function(fit){
   if(shop)shop.scrollIntoView({behavior:"smooth",block:"start"});
 };
 window.clearFitTab=function(){
-  fFits=[];renderGrid();
+  fFits=[];buildFilterUI();renderGrid();showAF();
 };
 const PLAY_ICON='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const SOUND_ON_ICON='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
@@ -3578,7 +3620,7 @@ function renderHeroGrid(){
       entries.forEach(en=>{
         const v=en.target.querySelector("video");
         if(!v)return;
-        if(en.isIntersecting){if(!v.dataset.userPaused)v.play().catch(()=>{});}
+        if(en.isIntersecting){if(!v.dataset.userPaused&&!_calm())v.play().catch(()=>{});}
         else if(!v.paused)v.pause();
       });
     },{threshold:.2});
@@ -3738,7 +3780,7 @@ function ffOpen(source,presetWaist){
     <button class="ff-x" onclick="ffClose(${p0?"false":"true"})" aria-label="Close">✕</button>
     <div class="ff-main"><div class="ff-scroll" id="ff-body"></div><div class="ff-foot" id="ff-foot"></div></div>
   </div>`;
-  el.hidden=false; lockScroll();
+  el.hidden=false; lockScroll(); layOpen("finder",()=>ffClose(!p0));
   el.onclick=e=>{if(e.target===el)ffClose(!p0);};
   ffRender();
   requestAnimationFrame(()=>el.classList.add("in"));
@@ -3845,7 +3887,7 @@ function ffDone(){
 }
 function ffClose(skipped){
   const el=document.getElementById("ff"); if(!el||el.hidden)return;
-  el.classList.remove("in"); unlockScroll(); clearInterval(_ffStageT);
+  el.classList.remove("in"); unlockScroll(); layDone("finder"); clearInterval(_ffStageT);
   if(skipped)ffTrack("Fit finder skipped");
   setTimeout(()=>{el.hidden=true;el.innerHTML="";},450);
   ffRenderBar();
@@ -3964,7 +4006,7 @@ document.addEventListener("scroll",e=>{
         });
         card.querySelectorAll("video[data-keep]").forEach(v=>{
           v.setAttribute("src",v.dataset.keep);v.removeAttribute("data-keep");
-          const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});
+          if(_calm())return;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});
         });
       }else{
         card.querySelectorAll("img").forEach(im=>{
@@ -4174,7 +4216,7 @@ function renderGrid(){
   const visible=list.slice(0,GRID_PAGE_SIZE);
   const remaining=list.length-GRID_PAGE_SIZE;
   const grid=document.getElementById("pgrid");
-  grid.innerHTML=visible.length?visible.map((p,i)=>pcardHTML(p)+(i===3&&!_ffp?ffInCardHTML():"")).join(""):(_ffp&&ffOnlyMine?`<div class="np">No pairs in your size and cuts match these filters right now. <button class="ffb-edit" style="color:#A8321F" onclick="ffSetOnlyMine(false)">Show all sizes</button></div>`:`<div class="np">No products match your filters.</div>`);
+  grid.innerHTML=visible.length?visible.map((p,i)=>pcardHTML(p)+(i===3&&!_ffp?ffInCardHTML():"")).join(""):(_ffp&&ffOnlyMine?`<div class="np">No pairs in your size and cuts match these filters right now. <button class="ffb-edit" style="color:#A8321F" onclick="ffSetOnlyMine(false)">Show all sizes</button></div>`:products.length?`<div class="np">Nothing matches these filters. <button class="ffb-edit" style="color:#A8321F" onclick="clearAllFilters()">Clear filters</button></div>`:window._productsReady?`<div class="np">The jeans didn't load. Check your connection. <button class="ffb-edit" style="color:#A8321F" onclick="location.reload()">Try again</button></div>`:`<div class="np">Loading the jeans, one moment.</div>`);
   const lmEl=document.getElementById("load-more-wrap");
   // 2026-11-25: always render a real button, never a bare spinner. The
   // sentinel below the grid ends up thousands of pixels ABOVE the viewport
@@ -4224,6 +4266,7 @@ function lmObserve(){
   if(!_lmObserver){
     _lmObserver=new IntersectionObserver(es=>{
       if(!es[0].isIntersecting||_lmBusy)return;
+      if(es[0].boundingClientRect.bottom<120)return;   // already past the grid: adding jeans above would push the page down
       if(Date.now()-_lmLastAt<LM_AUTO_COOLDOWN_MS)return;
       if(_lmAutoCount>=LM_AUTO_MAX){_lmObserver.unobserve(el);return;}
       _lmBusy=true;_lmLastAt=Date.now();_lmAutoCount++;
@@ -4645,7 +4688,7 @@ function renderRevs(){
   if(_mr){
     const left=_all.length-_shown.length;
     _mr.innerHTML=left>0
-      ?'<button class="btn-revmore" onclick="expandRevs()">Read all '+_all.length+' reviews &darr;</button>'
+      ?'<button class="btn-revmore" onclick="expandRevs()">Read more reviews</button>'
       :(revExpanded&&_all.length>REV_STEP
         ?'<button class="btn-revmore ghost" onclick="revExpanded=false;renderRevs();document.getElementById(\'reviews\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">Show fewer &uarr;</button>':'');
   }
@@ -4788,7 +4831,8 @@ function specsFromDesc(desc, p){
 function renderMoSizes(p){
   if(!(p.sizes||[]).length)return'';
   const _ffr=ffSizeFor(p);
-  const chips=p.sizes.map((s,i)=>{const oos=(p.oosizes||[]).includes(s);const sel=!oos&&s===ms.size;const mine=_ffr&&!_ffr.none&&_ffr.size===s?" mine":"";
+  const gone=isSold(p);
+  const chips=p.sizes.map((s,i)=>{const oos=gone||(p.oosizes||[]).includes(s);const sel=!oos&&s===ms.size;const mine=_ffr&&!_ffr.none&&_ffr.size===s?" mine":"";
     if(oos){const hasRestock=(p.sizeRestockDates||{})[s]&&new Date((p.sizeRestockDates||{})[s])>new Date();if(hasRestock)return`<button class="chip restock-chip" onclick="selectOosSize(this,'${s}')" title="Restocking soon">${s}</button>`;return`<button class="chip oos-chip" onclick="selectOosSize(this,'${s}')" title="Out of stock — tap to see measurements"><s>${s}</s></button>`;}
     return`<button class="chip${sel?' sel':''}${mine}" onclick="pick('size','${s}',this)">${s}</button>`;
   }).join('');
@@ -5048,6 +5092,13 @@ function sizeCardHTML(p,size,isOos){
   if(!rec&&!nums&&!isOos)return "";
   return `<div class="holo-t"><b class="holo-h">Size ${_revEsc(size)}</b>${best}${nums?`<dl class="holo-n">${nums}</dl>`:""}${isOos?getOosMessage(p,size):""}</div>`;
 }
+// The one place that words and locks the product page's buy button.
+function setBuyBtn(p,size,isOos){
+  const b=document.querySelector("#mo .moadd");if(!b||!p)return;
+  const gone=isSold(p),d=isOos?new Date((p.sizeRestockDates||{})[size]||NaN):null,back=d&&!isNaN(d)&&d>new Date();
+  b.style.opacity=isOos&&!gone?".4":"1";b.style.pointerEvents=isOos||gone?"none":"auto";
+  b.textContent=back?"Restocking "+d.toLocaleDateString("en-IN",{day:"numeric",month:"short"}):gone?"Sold Out":isOos?"Out of Stock":`Add to Bag · ${inr(eff(p))}`;
+}
 function showSizeRec(p,size,isOos){
   const el=document.getElementById("mo-size-rec");if(!el)return;
   syncStickyBuy(p,size,isOos);
@@ -5058,14 +5109,9 @@ function showSizeRec(p,size,isOos){
   // always looked and behaved like a normal Add to Bag, whatever the stock.
   // That typo is why sold-out sizes could be ordered. The real class is
   // .moadd (see the modal's buy row).
-  const bagBtn=document.querySelector('#mo .moadd');
+  setBuyBtn(p,size,isOos);
   if(!p||p.sizeGuideMode==="off"){
     el.innerHTML='';
-    // size guide off doesn't affect OOS gating — still block Add to Bag for OOS sizes
-    if(bagBtn){
-      if(isOos){bagBtn.style.opacity='.4';bagBtn.style.pointerEvents='none';const srd=(p.sizeRestockDates||{})[size];if(srd){const sdt=new Date(srd);if(!isNaN(sdt)&&sdt>new Date())bagBtn.textContent='Restocking '+sdt.toLocaleDateString('en-IN',{day:'numeric',month:'short'});else bagBtn.textContent='Out of Stock';}else bagBtn.textContent='Out of Stock';}
-      else{bagBtn.style.opacity='1';bagBtn.style.pointerEvents='auto';bagBtn.textContent=`Add to Bag · ${inr(eff(ms.p))}`;}
-    }
     return;
   }
   // 2026-11-25: this card shows the actual waist measurement for the size
@@ -5078,10 +5124,6 @@ function showSizeRec(p,size,isOos){
   // mine"; this one answers "what does the size I just tapped measure".
   el.innerHTML=sizeCardHTML(p,size,isOos);
   if(typeof moHoloShow==="function")moHoloShow(p,size);
-  if(bagBtn){
-    if(isOos){bagBtn.style.opacity='.4';bagBtn.style.pointerEvents='none';const srd2=(p.sizeRestockDates||{})[size];if(srd2){const sdt2=new Date(srd2);if(!isNaN(sdt2)&&sdt2>new Date())bagBtn.textContent='Restocking '+sdt2.toLocaleDateString('en-IN',{day:'numeric',month:'short'});else bagBtn.textContent='Out of Stock';}else bagBtn.textContent='Out of Stock';}
-    else{bagBtn.style.opacity='1';bagBtn.style.pointerEvents='auto';bagBtn.textContent=`Add to Bag · ${inr(eff(ms.p))}`;}
-  }
 }
 window.selectOosSize=function(btn,size){
   document.querySelectorAll('#mo .chip').forEach(c=>c.classList.remove('sel'));
@@ -5236,10 +5278,10 @@ function openMo(id,noPush){
       ${renderMoSizes(p)}
       ${(p.colors||[]).length>1?`<span class="mol">Colour</span><div class="chips">${p.colors.map((c,i)=>`<button class="chip${i===0?' sel':''}" onclick="pick('color','${c}',this)">${c}</button>`).join("")}</div>`:''}
       <div class="mo-buy">
-        <div class="stepper" role="group" aria-label="Quantity"><button onclick="stp(-1)" aria-label="One less">−</button><span id="mqty">1</span><button onclick="stp(1)" aria-label="One more">+</button></div>
+        ${sold?'':`<div class="stepper" role="group" aria-label="Quantity"><button onclick="stp(-1)" aria-label="One less">−</button><span id="mqty">1</span><button onclick="stp(1)" aria-label="One more">+</button></div>`}
         <button class="moadd btn ${sold?'btn-g':'btn-w'}" onclick="addCart()" ${sold?'disabled':''}>${sold?'Sold Out':'Add to Bag · '+inr(eff(p))}</button>
       </div>
-      <ul class="mo-pay">${payFactsHtml(eff(p))}</ul>
+      ${sold?'':`<ul class="mo-pay">${payFactsHtml(eff(p))}</ul>`}
       ${moQuoteHtml(p)}
       ${(()=>{const sp=specsFromDesc(p.desc,p);
         if(!sp) return `<p class="modal">${p.desc||''}</p>`;
@@ -5301,13 +5343,14 @@ function closeMo(){
   // Page mode: leave the /p/ URL. If we pushed history entries, walk back
   // through them so the browser Back button stays in sync; if the visitor
   // landed straight on /p/<id> from a shared link, just rewrite the URL.
-  if(_moDepth>0){const d=_moDepth;_moDepth=0;history.go(-d);}
+  const n=_moDepth+_laySpare;_moDepth=0;_laySpare=0;     // a size sheet that just closed left one entry on top
+  if(n>0){_moLeave=Date.now()+1200;history.go(-n);}
   else if((location.pathname||"").indexOf("/p/")===0){history.replaceState(null,"","/");}
 }
 // ── Product view: full page (default) or pop-up ─────────────────────
 // Page mode = own URL (/p/<id>), full screen, browser Back works,
 // related products underneath. Switch in Admin → Edit Site → Product view.
-var _moDepth=0; var _moBaseTitle=document.title;
+var _moDepth=0,_moLeave=0; var _moBaseTitle=document.title;
 function productViewMode(){return (typeof siteContent!=="undefined"&&siteContent&&siteContent.productView==="modal")?"modal":"page";}
 function moApplyView(p,noPush){
   const ov=document.getElementById("ov");
@@ -5315,7 +5358,7 @@ function moApplyView(p,noPush){
   ov.classList.add("as-page");ov.scrollTop=0;
   document.title=dispName(p)+" — "+(p.fit?p.fit+" ":"")+(/t-?shirt/i.test(p.category||"")?"T-Shirt":"Jeans")+" for Men · "+inr(eff(p))+" | 365 Drop Store";
   const target="/p/"+encodeURIComponent(p.id);
-  if(!noPush&&location.pathname!==target){history.pushState({pid:p.id},"",target);_moDepth++;}
+  if(!noPush&&location.pathname!==target){layPush({pid:p.id},target);_moDepth++;}
 }
 function moRelatedHtml(p){
   const pool=(products||[]).filter(x=>x.id!==p.id&&!isSold(x)&&(x.images||[]).length);
@@ -5324,9 +5367,52 @@ function moRelatedHtml(p){
   if(!pick.length)return "";
   return `<div class="mo-related"><h3>YOU MAY ALSO LIKE</h3><div class="mo-rel-grid">${pick.map(x=>`<a class="mo-rel-card" href="${pUrl(x.id)}" onclick="return openFromLink(event,'${String(x.id).replace(/'/g,"")}')"><div class="mri"><img src="${_ix(x.images[0],400)}" alt="" loading="lazy" decoding="async"/></div><div class="mrn">${_revEsc(dispName(x))}</div><div class="mrp">${inr(eff(x))}</div></a>`).join("")}</div></div>`;
 }
+/* ===== LAYERS =====
+   Menu, search, filters, size sheet, size finder, photo zoom and stories each hold one history
+   entry while open, so the phone's Back button closes the top one and nothing else. When a
+   layer is closed by a button its entry becomes spare: whatever opens next in the same moment
+   takes it over (layPush), otherwise it is dropped. */
+var _lay=[],_laySpare=0,_layDrop=0;
+function layPush(state,url){
+  try{if(_laySpare){_laySpare--;history.replaceState(state,"",url);}else history.pushState(state,"",url);}catch(e){}
+}
+function layOpen(id,close,focusEl){
+  if(_lay.some(l=>l.id===id))return;
+  _lay.push({id,close,back:focusEl?document.activeElement:null});
+  // The page under a layer has not moved, so coming back to it must not move it either.
+  try{history.scrollRestoration="manual";}catch(e){}
+  layPush({lay:id},location.href);
+  if(focusEl)focusEl.focus({preventScroll:true});
+}
+function _layFocus(l){if(l.back&&l.back.isConnected&&l.back.focus)l.back.focus({preventScroll:true});}
+function layDone(id){
+  const i=_lay.findIndex(l=>l.id===id);if(i<0)return;
+  _layFocus(_lay.splice(i,1)[0]);_laySpare++;
+  setTimeout(()=>{if(!_laySpare)return;const n=_laySpare;_laySpare=0;_layDrop=Date.now()+1200;try{history.go(-n);}catch(e){}},0);
+}
+window.addEventListener("popstate",function(e){
+  try{history.scrollRestoration="auto";}catch(x){}
+  if(_layDrop){const ours=Date.now()<_layDrop;_layDrop=0;if(ours){e.stopImmediatePropagation();return;}}
+  const l=_lay.pop();
+  if(l){e.stopImmediatePropagation();l.close();_layFocus(l);}
+});
+// Reloaded with a layer open: the layer is gone, so its entry should be too.
+if(history.state&&history.state.lay){_layDrop=Date.now()+4000;history.back();}
+// Tab stays inside the open panel. The size sheet and size finder look after themselves.
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||document.getElementById("szSheet"))return;
+  const box=document.querySelector("#order-tracker-overlay.op,#cdrawer.op,#mbnav.op,#fdrawer.op,#sov.op");if(!box)return;
+  const f=[...box.querySelectorAll("a[href],button:not([disabled]),input,select,textarea")].filter(x=>x.getClientRects().length),a=document.activeElement;
+  if(!f.length)return;const out=!box.contains(a);
+  if(e.shiftKey&&(out||a===f[0])){e.preventDefault();f[f.length-1].focus();}
+  else if(!e.shiftKey&&(out||a===f[f.length-1])){e.preventDefault();f[0].focus();}
+});
 window.addEventListener("popstate",function(){
   if(cartOnPop())return;                           // Back press that belongs to the bag
   if(window._otOpen||window._otIgnorePop)return;   // Back press that belongs to the order tracker
+  // We closed the product ourselves. Someone who came straight from an ad lands on that first
+  // /p/ address again: it must not reopen, or it covers the bag they just added to.
+  if(_moLeave){const ours=Date.now()<_moLeave;_moLeave=0;if(ours){if((location.pathname||"").indexOf("/p/")===0)history.replaceState(null,"","/");return;}}
   const pn=location.pathname||"";const ov=document.getElementById("ov");
   if(pn.indexOf("/p/")===0&&pn.length>3){
     const pid=decodeURIComponent(pn.slice(3).replace(/\/$/,""));
@@ -5373,12 +5459,12 @@ function openSizeSheet(p){
     if(r&&!r.disabled){const s=r.dataset.s,chip=_fsChip(s);if(chip)pick("size",s,chip);else ms.size=s;closeSizeSheet();addCart();return;}
     if(e.target===el||e.target.closest(".szs-x"))closeSizeSheet();
   });
-  document.body.appendChild(el);lockScroll();
+  document.body.appendChild(el);lockScroll();layOpen("size",closeSizeSheet);
   requestAnimationFrame(()=>{el.classList.add("op");const f=el.querySelector(".szs-row.you")||el.querySelector(".szs-row:not([disabled])");if(f)f.focus({preventScroll:true});});
 }
 function closeSizeSheet(){
   const el=document.getElementById("szSheet");if(!el)return;
-  el.remove();unlockScroll();if(el._back&&el._back.isConnected&&el._back.focus)el._back.focus({preventScroll:true});
+  el.remove();unlockScroll();layDone("size");if(el._back&&el._back.isConnected&&el._back.focus)el._back.focus({preventScroll:true});
 }
 document.addEventListener("keydown",e=>{
   const el=document.getElementById("szSheet");if(!el)return;
@@ -5483,6 +5569,7 @@ function showCkStep(step){
   const at={bag:0,details:1,review:2}[step],ol=document.getElementById("ck-steps");
   if(ol){ol.hidden=at===undefined;[...ol.children].forEach((li,i)=>{li.className=i===at?"on":i<at?"done":"";if(i===at)li.setAttribute("aria-current","step");else li.removeAttribute("aria-current");});}
   const v=document.getElementById("ckview-"+step);if(v)v.scrollTop=0;
+  if(step==="placed"){const b=document.getElementById("ck-pay-btn-review");if(b)b.disabled=false;}   // ready for a second order
   if(step==="details"||step==="review")loadRazorpay();   // covers a customer sent back from a failed payment too
   ckHistory();
 }
@@ -5513,10 +5600,18 @@ function cartOnPop(){
   return mine();
 }
 let _cartBack=null;
+// The page reloaded in the middle of checkout (phones do this after a trip to another app).
+function resumeBagStep(){
+  const at=CK_STEPS.indexOf(history.state&&history.state.cart)+1;
+  if(!at||cartIsOpen())return;
+  if(cart.length){_ckDepth=at;openCart();}
+  else{_ckSwallow=Date.now()+1200;try{history.go(-at);}catch(e){}}
+}
 function openCart(){
   showCkStep("bag");if(cartIsOpen())return;
   const d=document.getElementById("cdrawer");_cartBack=document.activeElement;
   d.inert=false;d.classList.add("op");document.getElementById("cscrim").classList.add("op");lockScroll();loadRazorpay();
+  setTimeout(()=>{if(cartIsOpen()&&!d.contains(document.activeElement))d.focus({preventScroll:true});},60);   // once the drawer is no longer hidden
   // Later than the product page's own history.go(), which would otherwise pop our entry.
   clearTimeout(_ckTimer);_ckTimer=setTimeout(()=>ckHistory(true),700);
 }
@@ -5582,11 +5677,15 @@ function _submitCheckoutDetailsInner(){
     ? (document.getElementById("ck-err-review")||document.getElementById("ck-err"))
     : (document.getElementById("ck-err")||document.getElementById("ck-err-review"));
   document.querySelectorAll("#ckview-details [aria-invalid]").forEach(e=>e.removeAttribute("aria-invalid"));
+  document.querySelectorAll("#ckview-details .ck-ferr").forEach(e=>e.remove());
   const showErr=(m,id)=>{
     if(errEl){errEl.textContent=m;errEl.style.display="block";}
     const f=document.getElementById(id);
-    if(f){f.setAttribute("aria-invalid","true");f.oninput=()=>{f.removeAttribute("aria-invalid");f.oninput=null;if(errEl)errEl.style.display="none";};
-      if(!onReview){f.focus({preventScroll:true});f.scrollIntoView({block:"center"});}}
+    // Said under the field too: on a phone the keyboard covers the line above the button.
+    const note=document.createElement("small");note.className="ck-ferr";note.textContent=m;
+    if(f){f.after(note);f.setAttribute("aria-invalid","true");f.oninput=()=>{f.removeAttribute("aria-invalid");note.remove();f.oninput=null;if(errEl)errEl.style.display="none";};
+      // Plain focus(): with its keyboard up, an iPhone only slides the field into view when it does the scrolling itself.
+      if(!onReview){f.focus();f.scrollIntoView({block:"center"});}}
   };
   if(!name){showErr("Please enter your name.","ck-name");return;}
   if(!/^[6-9]\d{9}$/.test(phone)){showErr("Enter a valid 10-digit mobile number.","ck-phone");return;}
@@ -5720,7 +5819,7 @@ function renderPayMethods(){
   if(btn){
     if(_selectedPayMethod==="cod"){btn.textContent="Place COD order";}
     else if(_selectedPayMethod==="partial"){
-      const adv=Math.min((cfg.partialCodAdvance||199),sub);
+      const adv=computePartialAdvance(cfg,sub);
       btn.textContent="Pay "+inr(adv)+" now";
     }else{btn.textContent="Pay "+inr(sub)+" now";}
   }
@@ -5901,10 +6000,16 @@ async function startRazorpayPayment(order, chargeAmount){
     const pb=document.getElementById("ck-pay-btn-review");if(pb){pb.disabled=false;pb.textContent="Try payment again";}
     showCkRescue(_lastFail);};
   if(!chargeAmount)chargeAmount=order.total;
+  /* Getting ready can take seconds on a slow phone. If the customer changed the payment method,
+     fixed their address or closed the bag meanwhile, this attempt is out of date: drop it and
+     give the button back, so they can only ever pay for what is on the screen. */
+  const _pm=_selectedPayMethod,stale=()=>{
+    if(window._pendingOrder===order&&_selectedPayMethod===_pm&&ckStep==="review"&&cartIsOpen())return false;
+    if(payBtn)payBtn.disabled=false;renderPayMethods();return true;};
   const payBtn=document.getElementById("ck-pay-btn-review");
   const errEl=document.getElementById("ck-err-review")||document.getElementById("ck-err");
   if(payBtn){payBtn.disabled=true;payBtn.textContent="Preparing payment...";}
-  if(typeof Razorpay==="undefined")await loadRazorpay();
+  if(typeof Razorpay==="undefined"){await loadRazorpay();if(stale())return;}
   if(typeof Razorpay==="undefined"){
     if(payBtn){payBtn.disabled=false;payBtn.textContent="Try payment again";}
     errEl.textContent="Payment couldn't load — check your connection and try again.";errEl.style.display="block";
@@ -5917,8 +6022,10 @@ async function startRazorpayPayment(order, chargeAmount){
       body:JSON.stringify({order:Object.assign({},order,{chargeAmount:chargeAmount,paymentMethod:order._paymentMethod||"prepaid"})})
     });
     rpOrder=await res.json();
+    if(stale())return;
     if(rpOrder.error)throw new Error(rpOrder.error);
   }catch(e){
+    if(stale())return;
     if(payBtn){payBtn.disabled=false;payBtn.textContent="Try payment again";}
     errEl.textContent=/sold out|left of/i.test(e.message||"")?("⚠️ "+e.message):("Couldn't start payment: "+e.message+" — please try again.");errEl.style.display="block";
     return;
@@ -6057,11 +6164,11 @@ function showWaFallback(url){
 function nlSub(e){e.preventDefault();const v=document.getElementById("nli").value;window.open(`https://wa.me/${WA}?text=${encodeURIComponent("Hi! Add me to 365 Drop Store early access. My number: "+v)}`,"_blank");e.target.reset();}
 
 // SEARCH / NAV
-function openSrch(){const s=document.getElementById("sov");if(!s.classList.contains("op")){s.classList.add("op");lockScroll();}setTimeout(()=>document.getElementById("sin").focus(),100);}
-function closeSrch(){const s=document.getElementById("sov");if(s.classList.contains("op")){s.classList.remove("op");unlockScroll();}}
-function doSrch(q){const r=document.getElementById("sres");if(!q.trim()){r.innerHTML="";return;}const hits=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.category.toLowerCase().includes(q.toLowerCase())||(p.fit||"").toLowerCase().includes(q.toLowerCase()));if(!hits.length){r.innerHTML=`<p style="color:var(--off);grid-column:1/-1">Nothing matches "${_revEsc(q)}". Try a cut like wide-leg, or a colour.</p>`;return;}r.innerHTML=hits.map(p=>`<a class="pcard" href="${pUrl(p.id)}" onclick="if(!plainTap(event))return true;closeSrch();openMo('${p.id}');return false"><div class="pimg"><img class="pfront" src="${_ix((p.images||[])[0]||'',400)}" alt="" loading="lazy" decoding="async"/></div><div class="pmeta"><div class="pname">${dispName(p)}</div><div class="pprices"><span class="pnow">${inr(eff(p))}</span></div></div></a>`).join("");}
-function openMob(){const n=document.getElementById("mbnav");if(n.classList.contains("op"))return;renderMenuFits();n.classList.add("op");document.getElementById("mob-scm").classList.add("op");lockScroll();}
-function closeMob(){const n=document.getElementById("mbnav");if(!n||!n.classList.contains("op"))return;n.classList.remove("op");document.getElementById("mob-scm").classList.remove("op");unlockScroll();}
+function openSrch(){const s=document.getElementById("sov");if(!s.classList.contains("op")){s.classList.add("op");lockScroll();layOpen("search",closeSrch,document.getElementById("sin"));}setTimeout(()=>document.getElementById("sin").focus(),100);}
+function closeSrch(){const s=document.getElementById("sov");if(s.classList.contains("op")){s.classList.remove("op");unlockScroll();layDone("search");}}
+function doSrch(q){const r=document.getElementById("sres");if(!q.trim()){r.innerHTML="";return;}if(!window._productsReady){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Loading the jeans, one moment.</p>`;return;}const hits=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.category.toLowerCase().includes(q.toLowerCase())||(p.fit||"").toLowerCase().includes(q.toLowerCase()));hits.sort((a,b)=>isSold(a)-isSold(b));if(!hits.length){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Nothing matches "${_revEsc(q)}". Try a cut like wide-leg, or a colour.</p>`;return;}r.innerHTML=hits.map(p=>`<a class="pcard" href="${pUrl(p.id)}" onclick="if(!plainTap(event))return true;closeSrch();openMo('${p.id}');return false"><div class="pimg"><img class="pfront" src="${_ix((p.images||[])[0]||'',400)}" alt="" loading="lazy" decoding="async"/></div><div class="pmeta"><div class="pname">${dispName(p)}</div><div class="pprices">${isSold(p)?'<span class="psold">Sold out</span>':`<span class="pnow">${inr(eff(p))}</span>`}</div></div></a>`).join("");}
+function openMob(){const n=document.getElementById("mbnav");if(n.classList.contains("op"))return;renderMenuFits();n.classList.add("op");document.getElementById("mob-scm").classList.add("op");lockScroll();layOpen("menu",closeMob,n.querySelector(".mbclose"));}
+function closeMob(){const n=document.getElementById("mbnav");if(!n||!n.classList.contains("op"))return;n.classList.remove("op");document.getElementById("mob-scm").classList.remove("op");unlockScroll();layDone("menu");}
 // Menu shortcuts: every cut on sale, with how many styles can be bought right now.
 function renderMenuFits(){
   const el=document.getElementById("mb-shop");if(!el||!products||!products.length)return;
@@ -6145,7 +6252,7 @@ function runResumeBag(){
     added++;
   });
   if(added){LS.set("ds_cart",cart);renderCart();openCart();
-    showToast(soldOut.length?`Welcome back! Your bag is ready — but ${_abItemName(soldOut[0].name)} just sold out in your size.`:"Welcome back! Your bag is saved — tap Checkout when you're ready.",true);}
+    showToast(noSize.length?`Your bag is ready. Pick a size for ${_abItemName(noSize[0].name)} to add it too.`:soldOut.length?`Welcome back! Your bag is ready — but ${_abItemName(soldOut[0].name)} just sold out in your size.`:"Welcome back! Your bag is saved — tap Checkout when you're ready.",true);}
   else if(noSize.length){openMo(noSize[0].id);openSizeSheet(noSize[0]);}
   else if(soldOut.length){openMo(soldOut[0].id);showToast("Your size just sold out — pick another one here.",false);}
   else showToast("Those pieces aren't available any more — here's the latest drop.",false);
@@ -6321,7 +6428,8 @@ function _flWaist(d){
   clearTimeout(FL.save);FL.save=setTimeout(()=>{const o=ffProfile();_ffSource="fitlab";ffSaveProfile({waist:FL.waist,pref:"true",mode:"waist",cuts:o?o.cuts:null});ffTrack("Fit hologram");renderGrid();},600);
 }
 function fitLabInit(){
-  if(!products||!products.length)return;
+  const sec=document.getElementById("fit");sec.classList.remove("wait");
+  if(!products||!products.length){sec.hidden=true;return;}
   const prof=ffProfile();if(prof&&!FL.touched)FL.waist=Math.min(FF_MAX,Math.max(FF_MIN,prof.waist));
   fitLabRender(false);
   if(FL.on)return;FL.on=true;
@@ -6389,7 +6497,7 @@ function showToast(msg,ok){
 
 // ===== UNIVERSAL LIGHTBOX (Amazon-style zoom/pan) =====
 let _lb={imgs:[],i:0,scale:1,tx:0,ty:0,pointers:new Map(),startDist:0,startScale:1,lastX:0,lastY:0,dragging:false};
-function openLB(imgs,start,caps){if(!imgs||!imgs.length)return;_lb.caps=Array.isArray(caps)?caps:null;_lb.imgs=imgs;_lb.i=start||0;_lb.scale=1;_lb.tx=0;_lb.ty=0;document.getElementById('lb').classList.add('op');lockScroll();lbRender();}
+function openLB(imgs,start,caps){if(!imgs||!imgs.length)return;_lb.caps=Array.isArray(caps)?caps:null;_lb.imgs=imgs;_lb.i=start||0;_lb.scale=1;_lb.tx=0;_lb.ty=0;document.getElementById('lb').classList.add('op');lockScroll();layOpen('zoom',lbClose);lbRender();}
 function lbRender(){const im=document.getElementById('lb-img');im.src=_lb.imgs[_lb.i];_lb.scale=1;_lb.tx=0;_lb.ty=0;lbApply();const multi=_lb.imgs.length>1;document.getElementById('lb-prev').style.display=multi?'flex':'none';document.getElementById('lb-next').style.display=multi?'flex':'none';document.getElementById('lb-counter').textContent=multi?`${_lb.i+1} / ${_lb.imgs.length}`:'';lbRenderCap();}
 function lbRenderCap(){const el=document.getElementById('lb-cap'),lb=document.getElementById('lb');if(!el||!lb)return;const c=_lb.caps&&_lb.caps[_lb.i];const has=!!(c&&(c.text||c.who));el.classList.toggle('on',has);lb.classList.toggle('has-cap',has);if(!has){el.innerHTML='';return;}el.innerHTML=(c.stars?'<div class="lc-stars">'+'★'.repeat(c.stars)+'</div>':'')+(c.text?'<div class="lc-text">"'+_revEsc(c.text)+'"</div>':'')+(c.who?'<div class="lc-who">— '+_revEsc(c.who)+'</div>':'');}
 function lbApply(){const im=document.getElementById('lb-img');im.style.transform=`translate(${_lb.tx}px,${_lb.ty}px) scale(${_lb.scale})`;document.getElementById('lb-stage').classList.toggle('zoomed',_lb.scale>1);}
@@ -6397,7 +6505,7 @@ function lbClampPan(){const st=document.getElementById('lb-stage');const im=docu
 function lbZoom(d){_lb.scale=Math.max(1,Math.min(5,_lb.scale+d*0.5));if(_lb.scale===1){_lb.tx=0;_lb.ty=0;}else lbClampPan();lbApply();}
 function lbZoomReset(){_lb.scale=1;_lb.tx=0;_lb.ty=0;lbApply();}
 function lbNav(d){const n=_lb.imgs.length;if(n<2)return;_lb.i=(_lb.i+d+n)%n;lbRender();}
-function lbClose(){document.getElementById('lb').classList.remove('op');unlockScroll();_lb.pointers.clear();_lb.dragging=false;}
+function lbClose(){document.getElementById('lb').classList.remove('op');unlockScroll();layDone('zoom');_lb.pointers.clear();_lb.dragging=false;}
 (function initLB(){const st=document.getElementById('lb-stage');if(!st)return;
   st.addEventListener('wheel',e=>{e.preventDefault();const r=st.getBoundingClientRect();const cx=e.clientX-r.left-r.width/2,cy=e.clientY-r.top-r.height/2;const old=_lb.scale;_lb.scale=Math.max(1,Math.min(5,_lb.scale-Math.sign(e.deltaY)*0.28));const f=_lb.scale/old;_lb.tx=(_lb.tx-cx)*f+cx;_lb.ty=(_lb.ty-cy)*f+cy;if(_lb.scale===1){_lb.tx=0;_lb.ty=0;}else lbClampPan();lbApply();},{passive:false});
   st.addEventListener('dblclick',e=>{if(_lb.scale>1){lbZoomReset();}else{_lb.scale=2.5;const r=st.getBoundingClientRect();const cx=e.clientX-r.left-r.width/2,cy=e.clientY-r.top-r.height/2;_lb.tx=-cx*1.5;_lb.ty=-cy*1.5;lbClampPan();lbApply();}});
@@ -6416,7 +6524,7 @@ function lbClose(){document.getElementById('lb').classList.remove('op');unlockSc
 // ===== STORY UPDATES (Instagram model) =====
 function renderStoriesRail(){const w=document.getElementById('srail-wrap');const r=document.getElementById('srail');if(!w||!r)return;if(!stories.length){w.style.display='none';return;}w.style.display='block';r.innerHTML=stories.map((s,i)=>`<div class="story-c" onclick="openStoryViewer(${i})"><div class="story-ring"><img class="story-av" src="${_ix(s.img,160)}" alt="" loading="lazy"/></div><span class="story-lbl">${(s.label||'Update').replace(/</g,'&lt;')}</span></div>`).join('');}
 let _sv={i:0,timer:null};
-function openStoryViewer(i){if(!stories.length)return;_sv.i=i;document.getElementById('sviewer').classList.add('op');lockScroll();svRender();}
+function openStoryViewer(i){if(!stories.length)return;_sv.i=i;document.getElementById('sviewer').classList.add('op');lockScroll();layOpen('story',svClose);svRender();}
 function svRender(){const s=stories[_sv.i];if(!s){svClose();return;}document.getElementById('sv-img').src=s.img;document.getElementById('sv-cap').textContent=s.caption||'';document.getElementById('sv-cap').style.display=s.caption?'block':'none';document.getElementById('sv-date').textContent=s.date||'';const av=document.getElementById('sv-av');av.src=(typeof LOGO_SRC!=='undefined'&&LOGO_SRC)?LOGO_SRC:s.img;
   const buyEl=document.getElementById('sv-buy');if(buyEl){const hasProd=s.productId&&typeof products!=='undefined'&&products.find(p=>p.id===s.productId);buyEl.style.display=hasProd?'flex':'none';}
   const bars=document.getElementById('sv-bars');bars.innerHTML=stories.map((_,j)=>`<div class="sv-bar${j<_sv.i?' done':''}" id="svb${j}"><div class="sv-bar-fill"></div></div>`).join('');
@@ -6424,7 +6532,7 @@ function svRender(){const s=stories[_sv.i];if(!s){svClose();return;}document.get
   _sv.timer=setTimeout(()=>svNav(1),5000);}
 function svBuyNow(e){if(e)e.stopPropagation();const s=stories[_sv.i];if(!s||!s.productId)return;const pid=s.productId;svClose();openMo(pid);}
 function svNav(d){clearTimeout(_sv.timer);const n=stories.length;const ni=_sv.i+d;if(ni<0){_sv.i=0;svRender();return;}if(ni>=n){svClose();return;}_sv.i=ni;svRender();}
-function svClose(){clearTimeout(_sv.timer);document.getElementById('sviewer').classList.remove('op');unlockScroll();}
+function svClose(){clearTimeout(_sv.timer);document.getElementById('sviewer').classList.remove('op');unlockScroll();layDone('story');}
 
 
 
@@ -6641,17 +6749,22 @@ async function loadFromSupabaseIfAvailable(){
   await sbReady();
   if(!sbClient) return false;
   try{
+    /* The jeans and the site settings are what a shopper needs. The rest gets five seconds and is
+       then skipped, so one stuck side request cannot hold the whole shop closed. The admin panel
+       always waits for everything: it must never save over content it has not read. */
+    const extra=q=>_isAdminRoute?q:Promise.race([q,new Promise(ok=>setTimeout(()=>ok({data:null,error:"slow"}),5000))]);
+    const revQ=sbClient.from('reviews').select('*').then(x=>x);
     const [prodRes, revRes, siteRes, banRes, fitsRes, palRes, gscRes, storiesRes, hsRes, igRes] = await Promise.all([
       sbClient.from('products').select('*'),
-      sbClient.from('reviews').select('*'),
+      extra(revQ),
       sbClient.from('site_content').select('content').eq('id',1).single(),
-      sbClient.from('banner').select('content').eq('id',1).single(),
-      sbClient.from('fits').select('content').eq('id',1).single(),
-      sbClient.from('palette').select('content').eq('id',1).single(),
-      sbClient.from('global_size_chart').select('content').eq('id',1).single(),
-      sbClient.from('stories').select('*').order('display_order',{ascending:true}),
-      sbClient.from('home_sections').select('content').eq('id',1).single(),
-      sbClient.from('insta_grid').select('content').eq('id',1).single()
+      extra(sbClient.from('banner').select('content').eq('id',1).single()),
+      extra(sbClient.from('fits').select('content').eq('id',1).single()),
+      extra(sbClient.from('palette').select('content').eq('id',1).single()),
+      extra(sbClient.from('global_size_chart').select('content').eq('id',1).single()),
+      extra(sbClient.from('stories').select('*').order('display_order',{ascending:true})),
+      extra(sbClient.from('home_sections').select('content').eq('id',1).single()),
+      extra(sbClient.from('insta_grid').select('content').eq('id',1).single())
     ]);
     if(prodRes.error || !prodRes.data || !prodRes.data.length) return false;
     products = prodRes.data.map(p=>({
@@ -6670,12 +6783,15 @@ async function loadFromSupabaseIfAvailable(){
       sizeRestockDates:p.size_restock_dates||{},
       stock:(p.stock&&typeof p.stock==="object")?p.stock:null
     }));
-    if(!revRes.error && revRes.data && revRes.data.length){
-      reviews = sortBySeq(revRes.data.map(r=>({
+    const setRevs=res=>{
+      if(res.error||!res.data||!res.data.length)return false;
+      reviews = sortBySeq(res.data.map(r=>({
         id:r.id, type:r.type, stars:r.stars, text:r.text_content,
         who:r.who, where:r.where_loc, img:r.img, sortOrder:r.sort_order??null
       })));
-    }
+      return true;
+    };
+    if(!setRevs(revRes)&&revRes.error==="slow")revQ.then(x=>{if(setRevs(x))renderRevs();}).catch(()=>{});
     if(!siteRes.error && siteRes.data && siteRes.data.content && Object.keys(siteRes.data.content).length){
       siteContent = Object.assign({}, siteContent, siteRes.data.content);
       if(Array.isArray(siteContent.faq)&&siteContent.faq.length){
@@ -6728,6 +6844,7 @@ const _isAdminRoute = isAdminPath();
 const _isPreview = sessionStorage.getItem("ds_preview")==="1";
 (async function(){
   let usedSupabase = false;
+  try{renderCart();}catch(e){}      // the saved bag is on the phone already: show it without waiting for the shop
   if(!_isAdminRoute && !_isPreview){
     usedSupabase = await loadFromSupabaseIfAvailable();
   }
@@ -6738,6 +6855,9 @@ const _isPreview = sessionStorage.getItem("ds_preview")==="1";
   if(typeof fitLabInit==="function")fitLabInit();
   if(typeof buildShadeBar==="function")buildShadeBar();
   if(typeof loadDispatchStats==="function")loadDispatchStats();
+  document.documentElement.classList.remove("p-wait");
+  {const q=document.getElementById("sin").value;if(q)doSrch(q);}      // typed while the jeans were still loading
+  resumeBagStep();
   if(!usedSupabase){
     loadPublished();
   }
@@ -6775,7 +6895,8 @@ window.openOrderTracker=function(prefillId){
   if(!window._otOpen){
     window._otOpen=true; lockScroll();
     // Phone Back button / swipe-back closes the tracker instead of leaving the page
-    try{history.pushState({ot:1},"",location.href);window._otPushed=true;}catch(e){window._otPushed=false;}
+    layPush({ot:1},location.href);window._otPushed=true;
+    window._otBack=document.activeElement;overlay.focus({preventScroll:true});
   }
 };
 window.closeOrderTracker=function(fromPop){
@@ -6784,6 +6905,7 @@ window.closeOrderTracker=function(fromPop){
   window._otOpen=false;
   if(overlay)overlay.classList.remove("op");
   unlockScroll();
+  if(window._otBack&&window._otBack.isConnected&&window._otBack.focus)window._otBack.focus({preventScroll:true});
   if(!fromPop&&window._otPushed){window._otPushed=false;window._otIgnorePop=true;history.back();}
   else window._otPushed=false;
 };
@@ -7025,7 +7147,7 @@ function closeReviewForm(){
 </script>
 
 
-<div id="order-tracker-overlay" class="ot-ov" role="dialog" aria-modal="true" aria-label="Track your order" onclick="if(event.target===this)closeOrderTracker()">
+<div id="order-tracker-overlay" class="ot-ov" role="dialog" aria-modal="true" aria-label="Track your order" tabindex="-1" onclick="if(event.target===this)closeOrderTracker()">
   <div class="ot-sheet">
     <div class="ot-head">
       <h3>TRACK YOUR ORDER</h3>
