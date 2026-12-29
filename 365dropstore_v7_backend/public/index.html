@@ -1887,7 +1887,7 @@ html{scroll-padding-top:63px}
   #hero .hero-trust{margin:0 0 26px}
   #hero .hctas .btn{font-size:15px;min-height:54px}
 }
-/* one clip in the hero grid: let it fill its half of the screen */
+/* one clip in the hero grid */
 .hright{border-left:0;background:#141312}
 .showcase{animation:none}
 @media(min-width:861px){
@@ -2277,7 +2277,21 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 #active-filters-bottom{display:none!important}
 .shop .ugc-grid>*{background-color:#F0F0F0}
 /* phone: keep the home photo's space from the first moment, so nothing jumps when it arrives */
-@media(max-width:860px){.hright:has(.hgrid:empty){min-height:125vw}.showcase:has(.hgrid:empty){visibility:hidden}}
+@media(max-width:860px){.showcase.grid-mode:has(.hgrid:empty) .hgrid{aspect-ratio:4/5;height:auto}}
+.shop .hgrid:empty{background:#F3F3F3;box-shadow:none!important}
+
+/* Desktop: a hero clip is a tall phone video. Filling half the screen cropped it to a square and showed
+   one leg; now it keeps its own 9:16 shape, whole, on the white page. */
+@media(min-width:861px){
+  .shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){background:#FFFFFF;justify-content:center;padding:28px max(28px,calc((100vw - var(--max))/2 + 28px)) 28px 0}
+  .shop .showcase.grid-mode:has(.tile-video:only-child),.shop .showcase.grid-mode:has(.hgrid:empty){position:relative;inset:auto;width:min(100%,calc((100svh - 160px)*9/16),540px);min-width:280px;aspect-ratio:9/16}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid,.shop .showcase.grid-mode:has(.tile-video:only-child) .tile{border-radius:18px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .hgrid{box-shadow:0 24px 60px -24px rgba(20,19,18,.35)}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vbuy{right:16px;bottom:16px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vsound{left:16px;bottom:16px}
+  .shop .showcase.grid-mode:has(.tile-video:only-child) .vig{right:16px;top:16px}
+}
+@media(min-width:769px) and (max-width:860px){.shop .hright{background:#FFFFFF;padding-top:0}}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -6850,22 +6864,27 @@ async function loadFromSupabaseIfAvailable(){
   await sbReady();
   if(!sbClient) return false;
   try{
-    /* The jeans and the site settings are what a shopper needs. The rest gets five seconds and is
-       then skipped, so one stuck side request cannot hold the whole shop closed. The admin panel
-       always waits for everything: it must never save over content it has not read. */
+    /* The jeans and the site settings are what a shopper needs. The rest gets five seconds, then the
+       shop opens without it, so one stuck side request cannot hold everything closed. Whatever was
+       late is drawn when it does arrive (see late()). The admin panel always waits for everything:
+       it must never save over content it has not read. */
     const extra=q=>_isAdminRoute?q:Promise.race([q,new Promise(ok=>setTimeout(()=>ok({data:null,error:"slow"}),5000))]);
-    const revQ=sbClient.from('reviews').select('*').then(x=>x);
+    const one=t=>sbClient.from(t).select('content').eq('id',1).single().then(x=>x);
+    const revQ=sbClient.from('reviews').select('*').then(x=>x), banQ=one('banner'), fitsQ=one('fits'), palQ=one('palette'),
+      gscQ=one('global_size_chart'), hsQ=one('home_sections'), igQ=one('insta_grid'),
+      storiesQ=sbClient.from('stories').select('*').order('display_order',{ascending:true}).then(x=>x);
+    const late=(q,res,set,draw)=>{if(!set(res)&&res.error==="slow")q.then(x=>{if(set(x)&&draw)draw();}).catch(()=>{});};
     const [prodRes, revRes, siteRes, banRes, fitsRes, palRes, gscRes, storiesRes, hsRes, igRes] = await Promise.all([
       sbClient.from('products').select('*'),
       extra(revQ),
       sbClient.from('site_content').select('content').eq('id',1).single(),
-      extra(sbClient.from('banner').select('content').eq('id',1).single()),
-      extra(sbClient.from('fits').select('content').eq('id',1).single()),
-      extra(sbClient.from('palette').select('content').eq('id',1).single()),
-      extra(sbClient.from('global_size_chart').select('content').eq('id',1).single()),
-      extra(sbClient.from('stories').select('*').order('display_order',{ascending:true})),
-      extra(sbClient.from('home_sections').select('content').eq('id',1).single()),
-      extra(sbClient.from('insta_grid').select('content').eq('id',1).single())
+      extra(banQ),
+      extra(fitsQ),
+      extra(palQ),
+      extra(gscQ),
+      extra(storiesQ),
+      extra(hsQ),
+      extra(igQ)
     ]);
     if(prodRes.error || !prodRes.data || !prodRes.data.length) return false;
     products = prodRes.data.map(p=>({
@@ -6892,7 +6911,7 @@ async function loadFromSupabaseIfAvailable(){
       })));
       return true;
     };
-    if(!setRevs(revRes)&&revRes.error==="slow")revQ.then(x=>{if(setRevs(x))renderRevs();}).catch(()=>{});
+    late(revQ,revRes,setRevs,renderRevs);
     if(!siteRes.error && siteRes.data && siteRes.data.content && Object.keys(siteRes.data.content).length){
       siteContent = Object.assign({}, siteContent, siteRes.data.content);
       if(Array.isArray(siteContent.faq)&&siteContent.faq.length){
@@ -6909,30 +6928,18 @@ async function loadFromSupabaseIfAvailable(){
         try{LS.set("ds_size_models",sizeModels);}catch(e){}
       }
     }
-    if(!banRes.error && banRes.data && banRes.data.content && Object.keys(banRes.data.content).length){
-      banner = banRes.data.content;
-    }
-    if(!fitsRes.error && fitsRes.data && Array.isArray(fitsRes.data.content) && fitsRes.data.content.length){
-      fits = fitsRes.data.content;
-    }
-    if(!palRes.error && palRes.data && palRes.data.content && Object.keys(palRes.data.content).length){
-      palette = palRes.data.content;
-    }
-    if(!gscRes.error && gscRes.data && gscRes.data.content){
-      globalSc = gscRes.data.content;
-    }
-    if(!storiesRes.error && storiesRes.data){
-      stories = storiesRes.data.map(s=>({
+    const got=x=>!x.error&&x.data&&x.data.content;
+    late(banQ,banRes,x=>{if(!got(x)||!Object.keys(x.data.content).length)return false;banner=x.data.content;return true;},()=>applyBanner());
+    late(fitsQ,fitsRes,x=>{if(!got(x)||!Array.isArray(x.data.content)||!x.data.content.length)return false;fits=x.data.content;return true;},()=>{buildFilterUI();populateFitSelect();});
+    late(palQ,palRes,x=>{if(!got(x)||!Object.keys(x.data.content).length)return false;palette=x.data.content;return true;},()=>applyPalette());
+    late(gscQ,gscRes,x=>{if(!got(x))return false;globalSc=x.data.content;return true;});
+    late(storiesQ,storiesRes,x=>{if(x.error||!x.data)return false;
+      stories=x.data.map(s=>({
         id:s.id, img:s.img, label:s.label, caption:s.caption,
         productId:s.product_id, date:s.story_date, order:s.display_order
-      }));
-    }
-    if(!hsRes.error && hsRes.data && Array.isArray(hsRes.data.content)){
-      homeSections = hsRes.data.content;
-    }
-    if(!igRes.error && igRes.data && igRes.data.content){
-      heroGrid = normalizeHeroGrid(igRes.data.content);
-    }
+      }));return true;},()=>renderStoriesRail());
+    late(hsQ,hsRes,x=>{if(!got(x)||!Array.isArray(x.data.content))return false;homeSections=x.data.content;return true;});
+    late(igQ,igRes,x=>{if(!got(x))return false;heroGrid=normalizeHeroGrid(x.data.content);return true;},()=>renderHeroGrid());
     return true;
   }catch(e){
     console.log('Supabase fetch failed, falling back to localStorage:', e.message);
