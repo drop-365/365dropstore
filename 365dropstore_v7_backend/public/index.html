@@ -5396,13 +5396,13 @@ function moRelatedHtml(p){
    takes it over (layPush), otherwise it is dropped. */
 var _lay=[],_laySpare=0,_layDrop=0;
 function layPush(state,url){
-  try{if(_laySpare){_laySpare--;history.replaceState(state,"",url);}else history.pushState(state,"",url);}catch(e){}
+  try{if(_laySpare){_laySpare--;history.replaceState(state,"",url);if(!state.lay)history.scrollRestoration="auto";}else history.pushState(state,"",url);}catch(e){}
 }
 function layOpen(id,close,focusEl){
   if(_lay.some(l=>l.id===id))return;
   _lay.push({id,close,back:focusEl?document.activeElement:null});
-  // The page under a layer has not moved, so coming back to it must not move it either.
-  try{history.scrollRestoration="manual";}catch(e){}
+  // These three can scroll the page as they close; the browser must not then put it back.
+  if(id==="menu"||id==="filters"||id==="finder")try{history.scrollRestoration="manual";}catch(e){}
   layPush({lay:id},location.href);
   if(focusEl)focusEl.focus({preventScroll:true});
 }
@@ -5535,7 +5535,7 @@ function addCart(){const{p,size,color,qty}=ms;
      drawer and nobody ever saw it — one action should read as one sequence:
      the piece goes in, the bag reacts, then the bag opens. */
   if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches)openCart();
-  else setTimeout(openCart,580);
+  else setTimeout(()=>{if(!_lay.length&&!window._otOpen)openCart();},580);   // unless they have already opened something else
 }
 function rmItem(key){cart=cart.filter(i=>i.key!==key);LS.set("ds_cart",cart);renderCart();}
 // Most pairs one order can hold: 10, or what is really on the shelf when that size is counted.
@@ -5635,8 +5635,9 @@ function openCart(){
   const d=document.getElementById("cdrawer");_cartBack=document.activeElement;
   d.inert=false;d.classList.add("op");document.getElementById("cscrim").classList.add("op");lockScroll();loadRazorpay();
   setTimeout(()=>{if(cartIsOpen()&&!d.contains(document.activeElement))d.focus({preventScroll:true});},60);   // once the drawer is no longer hidden
-  // Later than the product page's own history.go(), which would otherwise pop our entry.
-  clearTimeout(_ckTimer);_ckTimer=setTimeout(()=>ckHistory(true),700);
+  // If a product or menu is just closing, its own step back would take our entry with it: wait for that.
+  const now=Date.now(),busy=_laySpare||now<_moLeave||now<_layDrop;
+  clearTimeout(_ckTimer);if(busy)_ckTimer=setTimeout(()=>ckHistory(true),700);else ckHistory(true);
 }
 function closeCart(then){
   const d=document.getElementById("cdrawer"),was=d.classList.contains("op");
