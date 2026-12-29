@@ -2254,8 +2254,8 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 /* phone home: one thing at a time. The rating is said once, and delivery facts have their own block below. */
 @media(max-width:768px){
   #hero .hstats,.mq{display:none}
-  .hero-trust .tc:not(.tc-g){display:none}
-  #hero .hero-trust .tc:only-child{display:inline-flex}
+  .hero-trust .tc:not(.tc-g):not(:first-child){display:none}
+  #hero .hero-trust{min-height:32px}
   #new-arrivals .rv-strip{margin:0 -18px;padding:0 18px;scroll-padding-left:18px;scroll-snap-type:x proximity}
   #new-arrivals .rv-item{width:42vw;max-width:190px;scroll-snap-align:start}
 }
@@ -2276,6 +2276,8 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 .afs .btn-attract::after{display:none}
 #active-filters-bottom{display:none!important}
 .shop .ugc-grid>*{background-color:#F0F0F0}
+/* phone: keep the home photo's space from the first moment, so nothing jumps when it arrives */
+@media(max-width:860px){.hright:has(.hgrid:empty){min-height:125vw}.showcase:has(.hgrid:empty){visibility:hidden}}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -3057,7 +3059,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
    (and anywhere else) this returns the original URL untouched and
    everything still works, just without the saving. */
 const _IXON=/(^|\.)365dropstore\.com$|\.netlify\.app$/.test(location.hostname);
-function _ix(u,w){
+function _ix(u,w,q){
   if(!u||typeof u!=="string")return u||"";
   if(!_IXON)return u;
   if(!/^https?:\/\//.test(u))return u;          // same-origin asset, already right-sized
@@ -3066,8 +3068,15 @@ function _ix(u,w){
   // fit=contain scales proportionally. Do NOT use fit=cover here: with a
   // width and no height it crops to that width at the ORIGINAL height
   // (600x800 -> 240x800), which both mangles the photo and saves nothing.
-  return "/.netlify/images?url="+encodeURIComponent(u)+"&w="+w+"&fit=contain&q=72";
+  return "/.netlify/images?url="+encodeURIComponent(u)+"&w="+w+"&fit=contain&q="+(q||72);
 }
+/* The same, sized for the screen it lands on. A sharp phone draws three pixels for every one we
+   count, so a card 180 wide needs a 540 photo; asking for 400 is what looked soft. Rounded up to a
+   few set widths so the edge cache is shared. Slow or data-saving connections get a lighter file.
+   Nothing is ever enlarged: a photo can only be as sharp as it was uploaded. */
+const _DPR=(()=>{const c=navigator.connection||{},x=Math.min(3,window.devicePixelRatio||1);return c.saveData||/2g|3g/.test(c.effectiveType||"")?Math.min(2,x):x;})();
+function _ixs(u,css,q){const need=css*_DPR*.97;return _ix(u,[240,320,400,600,800,1200,1600].find(w=>w>=need)||1600,q||80);}
+function _cardW(){return innerWidth<=768?innerWidth*.46:320;}
 const WA="919990905969";const LS={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const inr=n=>"₹"+Number(n).toLocaleString("en-IN");const eff=p=>p.offerPrice??p.price;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -3509,7 +3518,7 @@ function pcardHTML(p){
       <div class="pimg">
         <div class="pbadges">${bgs}</div>
         <button type="button" class="pwish${saved?' on':''}" data-wish="${p.id}" aria-pressed="${saved}" aria-label="Save ${dispName(p)}" onclick="event.stopPropagation();toggleWishlist('${p.id}')">${saved?'♥':'♡'}</button>
-        <div class="pslides" data-lazyslides="1"><img class="pfront" src="${_ix(img1,400)}" alt="${dispName(p)}, photo 1" loading="${_myIdx<4?'eager':'lazy'}" decoding="async" fetchpriority="${_myIdx<2?'high':'auto'}"/>${slides.slice(1).map((s,i)=>`<img data-src="${_ix(s,400)}" alt="${dispName(p)}, photo ${i+2}" loading="lazy" decoding="async"/>`).join("")}</div>
+        <div class="pslides" data-lazyslides="1"><img class="pfront" src="${_ixs(img1,_cardW())}" alt="${dispName(p)}, photo 1" loading="${_myIdx<4?'eager':'lazy'}" decoding="async" fetchpriority="${_myIdx<2?'high':'auto'}"/>${slides.slice(1).map((s,i)=>`<img data-src="${_ixs(s,_cardW())}" alt="${dispName(p)}, photo ${i+2}" loading="lazy" decoding="async"/>`).join("")}</div>
         ${slides.length>1?`<div class="pdots">${slides.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div><button class="pnav l" onclick="pcardNav(event,this,-1)" aria-label="Previous photo">‹</button><button class="pnav r" onclick="pcardNav(event,this,1)" aria-label="Next photo">›</button>`:""}
         
         ${rbl}
@@ -3627,7 +3636,7 @@ function renderHeroGrid(){
       const igBtn=reelUrl?`<div class="vig" onclick="event.stopPropagation();window.open('${reelUrl.replace(/'/g,"\\'")}','_blank','noopener')" title="View on Instagram">${IG_ICON}</div>`:"";
       const buyBtn=p?`<div class="vbuy" onclick="event.stopPropagation();openMo('${pidSafe}')">Buy Now</div>`:"";
       return`<div class="tile tile-video${featCls(true)}" onclick="toggleTileVideo(event,this)">
-        <video muted loop playsinline preload="none" poster="${_ix((p&&p.images&&p.images[0])||'',400).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
+        <video muted loop playsinline preload="none" poster="${_ixs((p&&p.images&&p.images[0])||'',innerWidth<=860?innerWidth:innerWidth/2,76).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
         <div class="vplay" onclick="toggleTileVideo(event,this)">${PLAY_ICON}</div>
         <div class="vsound" onclick="toggleTileSound(event,this)">${SOUND_OFF_ICON}</div>
         ${igBtn}
@@ -3642,7 +3651,7 @@ function renderHeroGrid(){
       const buyBtn=p?`<div class="vbuy" onclick="event.stopPropagation();openMo('${pidSafe}')">Buy Now</div>`:"";
       // primary tap goes to the product page, on-site — Instagram is the small optional icon only, never the default action
       return`<div class="tile tile-image${featCls(true)}" ${pidSafe?`onclick="openMo('${pidSafe}')"`:""}>
-        <div class="img-wrap"><img class="fill" src="${_ix(t.imageUrl,500).replace(/"/g,'&quot;')}" alt="${(p?p.name:'').replace(/"/g,'&quot;')}"/>${HOV_HUD}</div>
+        <div class="img-wrap"><img class="fill" src="${_ixs(t.imageUrl,innerWidth<=860?innerWidth:innerWidth/2,84).replace(/"/g,'&quot;')}" alt="${(p?p.name:'').replace(/"/g,'&quot;')}"/>${HOV_HUD}</div>
         ${igBtn}
         ${buyBtn}
       </div>`;
@@ -3833,7 +3842,7 @@ function ffOpen(source,presetWaist){
   const reviewing=(_ffSource==="product"&&typeof ms!=="undefined")?ms.p:null;
   const imgs=ffStageImgs(reviewing);
   el.innerHTML=`<div class="ff-sheet" id="ff-sheet" role="dialog" aria-modal="true" aria-labelledby="ff-h">
-    <div class="ff-stage" aria-hidden="true">${imgs.map((s,i)=>`<img src="${_ix(s,500)}" alt="" class="${i?"":"on"}" ${i?'loading="lazy"':""}/>`).join("")}<span class="ff-brand">365 Drop Store · Fit finder</span></div>
+    <div class="ff-stage" aria-hidden="true">${imgs.map((s,i)=>`<img src="${_ixs(s,innerWidth<820?innerWidth:440)}" alt="" class="${i?"":"on"}" ${i?'loading="lazy"':""}/>`).join("")}<span class="ff-brand">365 Drop Store · Fit finder</span></div>
     <button class="ff-x" onclick="ffClose(${p0?"false":"true"})" aria-label="Close">✕</button>
     <div class="ff-main"><div class="ff-scroll" id="ff-body"></div><div class="ff-foot" id="ff-foot"></div></div>
   </div>`;
@@ -4737,8 +4746,8 @@ function renderRevs(){
         +_revEsc(o.t.n)+' <b>'+o.n+'</b></button>').join("")):"";
   }
   document.getElementById("revg").innerHTML=_shown.map(r=>{
-    if(r.img&&r.text)return `<div class="revcard revcombo" onclick="openImgReview('${r.id}')"><div class="rc-photo"><span class="rc-badge">📷 CUSTOMER PHOTO</span><div class="rev-zoom">&#9906;</div><img src="${_ix(r.img,500)}" alt="Customer review photo" loading="lazy" decoding="async"/></div><div class="rc-body"><div class="revstars">${"★".repeat(r.stars||5)}</div><p class="revtext">"${_revEsc(r.text)}"</p><div class="revwho">${_revEsc(r.who)}</div><div class="revloc">${_revEsc(r.where)}</div></div></div>`;
-    if(r.img)return `<div class="revcard imgrev" onclick="openImgReview('${r.id}')"><div class="rev-zoom">&#9906;</div><img src="${_ix(r.img,500)}" alt="Customer review" loading="lazy" decoding="async"/></div>`;
+    if(r.img&&r.text)return `<div class="revcard revcombo" onclick="openImgReview('${r.id}')"><div class="rc-photo"><span class="rc-badge">📷 CUSTOMER PHOTO</span><div class="rev-zoom">&#9906;</div><img src="${_ixs(r.img,300,78)}" alt="Customer review photo" loading="lazy" decoding="async"/></div><div class="rc-body"><div class="revstars">${"★".repeat(r.stars||5)}</div><p class="revtext">"${_revEsc(r.text)}"</p><div class="revwho">${_revEsc(r.who)}</div><div class="revloc">${_revEsc(r.where)}</div></div></div>`;
+    if(r.img)return `<div class="revcard imgrev" onclick="openImgReview('${r.id}')"><div class="rev-zoom">&#9906;</div><img src="${_ixs(r.img,300,78)}" alt="Customer review" loading="lazy" decoding="async"/></div>`;
     return `<div class="revcard"><div class="revstars">${"★".repeat(r.stars||5)}</div><p class="revtext">"${_revEsc(r.text)}"</p><div class="revwho">${_revEsc(r.who)}</div><div class="revloc">${_revEsc(r.where)}</div></div>`;
   }).join("");
   const _mr=document.getElementById("revmore");
@@ -4771,7 +4780,7 @@ function renderUgc(){
   wrap.style.display="block";
   const STEP=8, shown=ugcExpanded?all:all.slice(0,STEP);
   document.getElementById("ugcCount").textContent=all.length+" real customer photo"+(all.length>1?"s":"");
-  document.getElementById("ugcGrid").innerHTML=shown.map((r,i)=>`<div class="ugc-tile" onclick="openUgc(${i})"><img src="${_ix(r.img,260)}" alt="${_revEsc(r.who||"Customer")} wearing 365 Drop Store" loading="lazy" decoding="async"/>${r.who?`<div class="ugc-cap">${_revEsc(r.who)}</div>`:""}</div>`).join("");
+  document.getElementById("ugcGrid").innerHTML=shown.map((r,i)=>`<div class="ugc-tile" onclick="openUgc(${i})"><img src="${_ixs(r.img,230,76)}" alt="${_revEsc(r.who||"Customer")} wearing 365 Drop Store" loading="lazy" decoding="async"/>${r.who?`<div class="ugc-cap">${_revEsc(r.who)}</div>`:""}</div>`).join("");
   const left=all.length-shown.length;
   document.getElementById("ugcMore").innerHTML=left>0
     ?`<button class="btn-revmore" onclick="ugcExpanded=true;renderUgc()">See all ${all.length} photos &darr;</button>`
@@ -5305,7 +5314,7 @@ function renderNewArrivals(){
 }
 // One small product link, used by New Arrivals and Recently viewed.
 function railItemHTML(p,w,eager){
-  return `<a class="rv-item" href="${pUrl(p.id)}" onclick="return openFromLink(event,'${p.id}')" draggable="false"><img src="${_ix((p.images||[])[0]||'',w||320)}" alt="" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async" draggable="false"/><span class="rv-name">${dispName(p)}</span><span class="rv-price">${isSold(p)?'Sold out':inr(eff(p))}</span></a>`;
+  return `<a class="rv-item" href="${pUrl(p.id)}" onclick="return openFromLink(event,'${p.id}')" draggable="false"><img src="${_ixs((p.images||[])[0]||'',innerWidth<=768?innerWidth*.42:(w||320)/2)}" alt="" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async" draggable="false"/><span class="rv-name">${dispName(p)}</span><span class="rv-price">${isSold(p)?'Sold out':inr(eff(p))}</span></a>`;
 }
 function renderRecentlyViewed(){
   const sec=document.getElementById("recently-viewed"),strip=document.getElementById("rv-strip");if(!sec||!strip)return;
@@ -5313,6 +5322,7 @@ function renderRecentlyViewed(){
   if(items.length<2){sec.style.display="none";return;}
   sec.style.display="block";strip.innerHTML=items.map(p=>railItemHTML(p,320)).join("");
 }
+function _moW(){return innerWidth<=900?innerWidth:640;}      // how wide the product photo is drawn
 function openMo(id,noPush){
   const p=products.find(x=>x.id===id);if(!p)return;
   _moSeen=true;
@@ -5327,7 +5337,7 @@ function openMo(id,noPush){
   const pr=`<span class="monow">${inr(eff(p))}</span><span class="mo-ship">Free shipping across India</span>`;
   const _gp=googleProof();
   const proofHtml=_gp?`<a class="mo-proof" href="/#reviews" onclick="if(!plainTap(event))return true;closeMo();setTimeout(()=>goTo('#reviews'),120);return false"><i aria-hidden="true">★</i> <b>${_revEsc(_gp.score)}</b> from ${_revEsc(_gp.label)}</a>`:'';
-  const carImgs=`<div class="mo-track" id="motrack">`+imgs.map((s,i)=>i<2?`<img src="${_ix(s,900)}" alt="${dispName(p)}, photo ${i+1}"${i===0?' class="active"':''}/>`:`<img data-src="${_ix(s,900)}" alt="${dispName(p)}, photo ${i+1}"/>`).join("")+`</div>`;
+  const carImgs=`<div class="mo-track" id="motrack">`+imgs.map((s,i)=>i<2?`<img src="${_ixs(s,_moW(),86)}" alt="${dispName(p)}, photo ${i+1}"${i===0?' class="active"':''}/>`:`<img data-src="${_ixs(s,_moW(),86)}" alt="${dispName(p)}, photo ${i+1}"/>`).join("")+`</div>`;
   const thumbs=imgs.length>1?`<div class="mocar-thumbs">${imgs.map((s,i)=>`<div class="mthumb${i===0?' act':''}${i===0?' main-tag':''}" onclick="goSlide(${i})"><img src="${_ix(s,160)}" alt="${dispName(p)} thumbnail" loading="lazy" decoding="async"/></div>`).join("")}</div>`:'';
   const arrows=imgs.length>1?`<button class="car-arr car-prev" onclick="slideDir(-1)" aria-label="Previous photo">‹</button><button class="car-arr car-next" onclick="slideDir(1)" aria-label="Next photo">›</button>`:'';
   const dots=imgs.length>1?`<div class="car-dots">${imgs.map((_,i)=>`<button class="cdot${i===0?' act':''}" onclick="goSlide(${i})" aria-label="Photo ${i+1}"></button>`).join("")}</div>`:'';
@@ -5443,7 +5453,7 @@ function moRelatedHtml(p){
   const same=pool.filter(x=>x.fit&&x.fit===p.fit), rest=pool.filter(x=>!(x.fit&&x.fit===p.fit));
   const pick=same.concat(rest).slice(0,4);
   if(!pick.length)return "";
-  return `<div class="mo-related"><h3>YOU MAY ALSO LIKE</h3><div class="mo-rel-grid">${pick.map(x=>`<a class="mo-rel-card" href="${pUrl(x.id)}" onclick="return openFromLink(event,'${String(x.id).replace(/'/g,"")}')"><div class="mri"><img src="${_ix(x.images[0],400)}" alt="" loading="lazy" decoding="async"/></div><div class="mrn">${_revEsc(dispName(x))}</div><div class="mrp">${inr(eff(x))}</div></a>`).join("")}</div></div>`;
+  return `<div class="mo-related"><h3>YOU MAY ALSO LIKE</h3><div class="mo-rel-grid">${pick.map(x=>`<a class="mo-rel-card" href="${pUrl(x.id)}" onclick="return openFromLink(event,'${String(x.id).replace(/'/g,"")}')"><div class="mri"><img src="${_ixs(x.images[0],_cardW())}" alt="" loading="lazy" decoding="async"/></div><div class="mrn">${_revEsc(dispName(x))}</div><div class="mrp">${inr(eff(x))}</div></a>`).join("")}</div></div>`;
 }
 /* ===== LAYERS =====
    Menu, search, filters, size sheet, size finder, photo zoom and stories each hold one history
@@ -5799,7 +5809,7 @@ function _submitCheckoutDetailsInner(){
   const attribution=(typeof window.dsAttribution==="function")?window.dsAttribution():null;
   window._pendingOrder={orderId,name,phone,email,addr,pin,items:cart.map(i=>({id:i.id,name:i.name,size:i.size,color:i.color,qty:i.qty,price:i.price})),total:sub,status:"pending",placedAt:Date.now(),wallOptin,attribution};
   // populate the review screen
-  document.getElementById("ck-review-items").innerHTML=cart.map(i=>`<div class="cdit"><img src="${_ix(i.image,140)}" alt="" loading="lazy"/><div class="cin"><div class="cinm">${_revEsc(cartName(i))}</div><div class="ciop">${[cartOpts(i),i.qty>1?i.qty+" pairs":""].filter(Boolean).join(", ")}</div></div><div class="cipr">${inr(i.price*i.qty)}</div></div>`).join("");
+  document.getElementById("ck-review-items").innerHTML=cart.map(i=>`<div class="cdit"><img src="${_ix(i.image,240)}" alt="" loading="lazy"/><div class="cin"><div class="cinm">${_revEsc(cartName(i))}</div><div class="ciop">${[cartOpts(i),i.qty>1?i.qty+" pairs":""].filter(Boolean).join(", ")}</div></div><div class="cipr">${inr(i.price*i.qty)}</div></div>`).join("");
   document.getElementById("ck-review-info").innerHTML=`<b>${_revEsc(name)}</b><br/>${_revEsc(phone)}${email?'<br/>'+_revEsc(email):''}<br/>${_revEsc(addr)}, ${_revEsc(pin)}`;
   // NOTE: the old #ck-review-total element was removed from the markup when
   // the payment-method summary (#ck-pay-summary, via renderPaySummary()) was
@@ -6248,7 +6258,7 @@ function nlSub(e){e.preventDefault();const v=document.getElementById("nli").valu
 // SEARCH / NAV
 function openSrch(){const s=document.getElementById("sov");if(!s.classList.contains("op")){s.classList.add("op");lockScroll();layOpen("search",closeSrch,document.getElementById("sin"));}setTimeout(()=>document.getElementById("sin").focus(),100);}
 function closeSrch(){const s=document.getElementById("sov");if(s.classList.contains("op")){s.classList.remove("op");unlockScroll();layDone("search");}}
-function doSrch(q){const r=document.getElementById("sres");if(!q.trim()){r.innerHTML="";return;}if(!window._productsReady){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Loading the jeans, one moment.</p>`;return;}const hits=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.category.toLowerCase().includes(q.toLowerCase())||(p.fit||"").toLowerCase().includes(q.toLowerCase()));hits.sort((a,b)=>isSold(a)-isSold(b));if(!hits.length){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Nothing matches "${_revEsc(q)}". Try a cut like wide-leg, or a colour.</p>`;return;}r.innerHTML=hits.map(p=>`<a class="pcard" href="${pUrl(p.id)}" onclick="if(!plainTap(event))return true;closeSrch();openMo('${p.id}');return false"><div class="pimg"><img class="pfront" src="${_ix((p.images||[])[0]||'',400)}" alt="" loading="lazy" decoding="async"/></div><div class="pmeta"><div class="pname">${dispName(p)}</div><div class="pprices">${isSold(p)?'<span class="psold">Sold out</span>':`<span class="pnow">${inr(eff(p))}</span>`}</div></div></a>`).join("");}
+function doSrch(q){const r=document.getElementById("sres");if(!q.trim()){r.innerHTML="";return;}if(!window._productsReady){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Loading the jeans, one moment.</p>`;return;}const hits=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.category.toLowerCase().includes(q.toLowerCase())||(p.fit||"").toLowerCase().includes(q.toLowerCase()));hits.sort((a,b)=>isSold(a)-isSold(b));if(!hits.length){r.innerHTML=`<p style="color:#5C5750;grid-column:1/-1">Nothing matches "${_revEsc(q)}". Try a cut like wide-leg, or a colour.</p>`;return;}r.innerHTML=hits.map(p=>`<a class="pcard" href="${pUrl(p.id)}" onclick="if(!plainTap(event))return true;closeSrch();openMo('${p.id}');return false"><div class="pimg"><img class="pfront" src="${_ixs((p.images||[])[0]||'',_cardW())}" alt="" loading="lazy" decoding="async"/></div><div class="pmeta"><div class="pname">${dispName(p)}</div><div class="pprices">${isSold(p)?'<span class="psold">Sold out</span>':`<span class="pnow">${inr(eff(p))}</span>`}</div></div></a>`).join("");}
 function openMob(){const n=document.getElementById("mbnav");if(n.classList.contains("op"))return;renderMenuFits();n.classList.add("op");document.getElementById("mob-scm").classList.add("op");lockScroll();layOpen("menu",closeMob,n.querySelector(".mbclose"));}
 function closeMob(){const n=document.getElementById("mbnav");if(!n||!n.classList.contains("op"))return;n.classList.remove("op");document.getElementById("mob-scm").classList.remove("op");unlockScroll();layDone("menu");}
 // Menu shortcuts: every cut on sale, with how many styles can be bought right now.
