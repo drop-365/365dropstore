@@ -31,7 +31,19 @@
      it, see sbReady) and Razorpay is fetched when the bag opens (loadRazorpay). -->
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-<script>window.__sbLib=new Promise(function(done){window.__sbLibDone=done;});</script>
+<script>window.__sbLib=new Promise(function(done){window.__sbLibDone=done;});
+/* Ask for the jeans at once, while the rest of the page is still arriving. sbConnect hands these
+   answers to the shop loader; if one fails, the loader simply asks again. Not on /admin/. */
+window.__early={};
+(function(){try{
+  if(/^\/admin\/?$/.test(location.pathname)||sessionStorage.getItem("ds_preview")==="1"||!window.fetch)return;
+  var U="https://fhiivshoikcnanbvdtxm.supabase.co/rest/v1/",K="sb_publishable_LPwVp36pEOfQIEchjefMfw_SmGNcxUt";
+  function ask(q,one){var h={apikey:K,Authorization:"Bearer "+K};if(one)h.Accept="application/vnd.pgrst.object+json";
+    var p=window.fetch(U+q,{headers:h});p.catch(function(){});window.__early[U+q]=p;}
+  ask("products?select=*");ask("reviews?select=*");ask("stories?select=*&order=display_order.asc");
+  ["site_content","banner","fits","palette","global_size_chart","home_sections","insta_grid"].forEach(function(t){ask(t+"?select=content&id=eq.1",true);});
+}catch(e){}})();
+</script>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0" onload="__sbLibDone()" onerror="__sbLibDone()"></script>
 <link rel="canonical" href="https://365dropstore.com/"/>
 <style>
@@ -43,7 +55,7 @@
   --line:rgba(20,19,18,.08);--line2:rgba(20,19,18,.04);
   --glass:rgba(20,19,18,.05);--glass2:rgba(20,19,18,.08);
   --max:1320px;
-  --dsp:'Anton','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --dsp:'Anton','Anton fallback','Helvetica Neue',Helvetica,Arial,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   --ink:#141312;
   --bod:'Instrument Sans',system-ui,sans-serif;
@@ -1903,7 +1915,7 @@ html{scroll-padding-top:63px}
   #hero .hctas .btn{min-height:50px;padding:0 10px;font-size:15px}
   .hrail{display:flex;margin:0 -18px;padding:0 18px;scroll-padding-left:18px;scroll-snap-type:x proximity}
   .hrail .rv-item{width:38vw;max-width:170px;scroll-snap-align:start}
-  .hrail .sk{height:calc(50.6vw + 48px);max-height:275px;background:linear-gradient(var(--bg3) 0 0) no-repeat top/100% calc(100% - 48px);border-radius:10px}
+  .hrail .sk{height:calc(50.67vw + 41px);max-height:268px;background:linear-gradient(var(--bg3) 0 0) no-repeat top/100% calc(100% - 41px);border-radius:10px}
   #hero .hstats{margin:22px 0 0;gap:0;justify-content:space-between;flex-wrap:nowrap}
   #hero .hstat .num{font-size:26px}
   #hero .hstat .lbl{font-size:12px}
@@ -2218,6 +2230,13 @@ details.faq-item{padding:0;border-radius:12px;align-self:start}
 .ck-ferr{display:block;margin-top:6px;font-size:14px;font-weight:600;color:#A32A1D}
 /* tablets: leave room for the name and price under the photo */
 @media(min-width:641px) and (max-width:900px){.ov.as-page .mocar-imgs{aspect-ratio:auto;height:66vh}.ov.as-page .mocar-imgs .mo-track img{object-fit:cover;object-position:50% 80%}}
+/* search: the results scroll under a bar that stays (they could not be scrolled at all) */
+.sov{overflow-y:auto;background:#F8F7F4;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:0}
+.sov>*{flex-shrink:0}
+.sbar{position:sticky;top:0;z-index:1;background:#F8F7F4;padding-top:72px;margin-bottom:24px}
+.scls{position:fixed;z-index:2}
+/* until Anton arrives: the phone's own bold face, narrowed to Anton's width, so headings keep their line breaks */
+@font-face{font-family:"Anton fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica-Bold"),local("Roboto Bold"),local("Roboto-Bold");size-adjust:72%}
 </style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
@@ -2397,10 +2416,11 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
 
 <!-- top strip: ONE slim bar that rotates through the Live Banner + Announcement
      messages (both still edited in admin exactly as before). -->
-<div id="topbar" role="region" aria-label="Store announcements" hidden>
+<div id="topbar" role="region" aria-label="Store announcements">
   <div class="tb-track" id="tb-track" aria-live="polite"></div>
   <button class="tb-x" onclick="dismissTopbar()" aria-label="Hide announcements">×</button>
 </div>
+<script>try{if(Object.keys(localStorage).some(function(k){return k.indexOf("ds_tbx_")===0;}))document.getElementById("topbar").hidden=true;}catch(e){}</script>
 
 <!-- search -->
 <div class="sov" id="sov"><button class="scls" onclick="closeSrch()" aria-label="Close search">×</button><div class="sbar"><input type="search" id="sin" placeholder="Search jeans" aria-label="Search jeans" enterkeyhint="search" oninput="doSrch(this.value)" autocomplete="off"/></div><div id="sres"></div></div>
@@ -2853,13 +2873,13 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
 </div></section>
 
 <section class="sec" style="padding-top:0"><div class="w"><div class="editorial sr">
-  <div class="edimg"><img id="ed-img" src="" alt="365 denim"/></div>
+  <div class="edimg"><img id="ed-img" loading="lazy" src="" alt="365 denim"/></div>
   <div class="edcopy"><div class="ey">Founder's note</div><h2 id="ed-h2">Small runs. No compromise.</h2><p id="ed-p">Every drop is small on purpose. Some fits come back, most don't. Get drop alerts on WhatsApp.</p><button class="btn btn-w" onclick="founderCta()">Order on WhatsApp</button></div>
 </div></div></section>
 
 <!-- story -->
 <section id="story" class="story sec"><div class="w stinner">
-  <div class="stimg sr"><img id="story-img" src="" alt="365 story"/></div>
+  <div class="stimg sr"><img id="story-img" loading="lazy" src="" alt="365 story"/></div>
   <div class="stcopy sr"><div class="ey">Delhi, since December 2025</div>
     <h2 id="story-h2">Started in a bedroom. Worn everywhere.</h2>
     <p id="story-p1">365 Drop Store started the way real things do — one person, no safety net, and zero tolerance for the same five fits everyone else was selling.</p>
@@ -3177,7 +3197,7 @@ function buildShadeBar(){
 }
 function pickShade(k){
   fShade=(fShade===k)?"":k;
-  buildShadeBar();renderGrid();fdUpdateCount();
+  buildShadeBar();renderGrid();showAF();fdUpdateCount();
 }
 
 
@@ -3211,10 +3231,10 @@ if(siteContent.edImg&&!(siteContent.edImgs&&siteContent.edImgs.length))siteConte
 applySiteContent();applyBanner();renderStoriesRail();
 /* Scroll to a section and make sure we got there. On the way down the grid used to load more
    jeans above the target, so "Reviews" stopped in the middle of the shop. */
-var _goRun=0;
+var _goRun=0,_goLate=null;
 function goTo(sel){
   const el=document.querySelector(sel);if(!el)return;
-  const run=++_goRun,t0=Date.now(),stop=()=>{if(run===_goRun)_goRun++;_lmBusy=false;off();},
+  const run=++_goRun,t0=Date.now(),stop=()=>{if(run===_goRun){_goRun++;window.scrollTo({top:scrollY,behavior:"instant"});}_goLate=null;_lmBusy=false;off();},   // a touch stops the glide where it is
     off=()=>["touchstart","wheel","keydown"].forEach(n=>window.removeEventListener(n,stop));
   _lmBusy=true;["touchstart","wheel","keydown"].forEach(n=>window.addEventListener(n,stop,{passive:true}));
   el.scrollIntoView({behavior:_calm()?"auto":"smooth"});
@@ -3225,6 +3245,8 @@ function goTo(sel){
     if(still<8&&Date.now()-t0<4000){requestAnimationFrame(look);return;}
     const pad=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
     if(Math.abs(el.getBoundingClientRect().top-pad)>30)el.scrollIntoView({behavior:"auto"});
+    // The jeans are not in yet and will push this section down when they arrive: go again then.
+    if(!window._productsReady){_goLate=sel;return;}
     off();setTimeout(()=>{if(run===_goRun)_lmBusy=false;},400);
   };
   requestAnimationFrame(look);
@@ -3405,12 +3427,12 @@ function togFS(s){if(fSizes.includes(s))fSizes=fSizes.filter(x=>x!==s);else fSiz
 function togFF(f){if(fFits.includes(f))fFits=fFits.filter(x=>x!==f);else fFits.push(f);buildFilterUI();renderGrid();showAF();fdUpdateCount();}
 function updatePrice(v){fMaxPrice=Number(v);document.getElementById("price-val").textContent="Under "+inr(v);renderGrid();showAF();fdUpdateCount();}
 function setCat(c){fCat=c;["all","jeans","t-shirts"].forEach(id=>{const b=document.getElementById("fb-"+id);if(b)b.classList.remove("act");});const bt=document.getElementById("fb-"+c.toLowerCase().replace(/\s+/g,"-"));if(bt)bt.classList.add("act");renderGrid();showAF();}
-function clearAllFilters(){fCat="All";fSizes=[];fFits=[];fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";setCat("All");buildFilterUI();fdUpdateCount();renderGrid();showAF();}
+function clearAllFilters(){fCat="All";fSizes=[];fFits=[];fMaxPrice=5000;fShade="";buildShadeBar();document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";setCat("All");buildFilterUI();fdUpdateCount();renderGrid();showAF();}
 function openFilters(){const d=document.getElementById("fdrawer");if(d.classList.contains("op"))return;d.inert=false;d.classList.add("op");document.getElementById("fscrim").classList.add("op");lockScroll();layOpen("filters",closeFilters,d.querySelector(".fdx"));fdUpdateCount();}
 function fdUpdateCount(){const el=document.getElementById("fdapply-n");if(el)el.textContent=(window._gridList||[]).length;}
 function applyFiltersAndClose(){closeFilters();const shop=document.getElementById("shop");if(shop)setTimeout(()=>shop.scrollIntoView({behavior:"smooth",block:"start"}),180);}
 function closeFilters(){const d=document.getElementById("fdrawer");if(!d.classList.contains("op"))return;d.classList.remove("op");d.inert=true;document.getElementById("fscrim").classList.remove("op");unlockScroll();layDone("filters");}
-function showAF(){const tags=[];if(fCat!=="All")tags.push({l:fCat,c:()=>setCat("All")});fSizes.forEach(s=>tags.push({l:"Size: "+s,c:()=>togFS(s)}));fFits.forEach(f=>tags.push({l:f,c:()=>togFF(f)}));if(fMaxPrice<5000)tags.push({l:"Under "+inr(fMaxPrice),c:()=>{fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";renderGrid();showAF();}});const chipsHTML=tags.map((t,i)=>`<div class="aft">${t.l} <span class="afx" onclick="cAF(${i})">×</span></div>`).join("");const viewAllHTML=tags.length?`<button class="btn btn-attract" style="font-size:12px;padding:8px 16px;margin-left:4px" onclick="clearAllFilters()">View all ${products.filter(p=>!isSold(p)).length} styles →</button>`:'';document.getElementById("active-filters").innerHTML=chipsHTML+viewAllHTML;const bot=document.getElementById("active-filters-bottom");if(bot)bot.innerHTML=viewAllHTML;window._afc=tags.map(t=>t.c);}
+function showAF(){const tags=[];if(fCat!=="All")tags.push({l:fCat,c:()=>setCat("All")});fSizes.forEach(s=>tags.push({l:"Size: "+s,c:()=>togFS(s)}));fFits.forEach(f=>tags.push({l:f,c:()=>togFF(f)}));if(fShade){const s=SHADES.find(x=>x.k===fShade);tags.push({l:s?s.n:"Colour",c:()=>pickShade(fShade)});}if(fMaxPrice<5000)tags.push({l:"Under "+inr(fMaxPrice),c:()=>{fMaxPrice=5000;document.getElementById("price-slider").value=5000;document.getElementById("price-val").textContent="Under ₹5,000";renderGrid();showAF();}});const chipsHTML=tags.map((t,i)=>`<div class="aft">${t.l} <span class="afx" onclick="cAF(${i})">×</span></div>`).join("");const viewAllHTML=tags.length?`<button class="btn btn-attract" style="font-size:12px;padding:8px 16px;margin-left:4px" onclick="clearAllFilters()">View all ${products.filter(p=>!isSold(p)).length} styles →</button>`:'';document.getElementById("active-filters").innerHTML=chipsHTML+viewAllHTML;const bot=document.getElementById("active-filters-bottom");if(bot)bot.innerHTML=viewAllHTML;window._afc=tags.map(t=>t.c);}
 function cAF(i){if(window._afc&&window._afc[i])window._afc[i]();}
 
 // GRID
@@ -3498,7 +3520,7 @@ function renderFitBtns(){
     }).join("");
 }
 window.pickFitTab=function(fit){
-  fFits=[fit];fSizes=[];fMaxPrice=5000;fCat="All";
+  fFits=[fit];fSizes=[];fMaxPrice=5000;fCat="All";fShade="";buildShadeBar();
   document.getElementById("price-slider").value=5000;
   document.getElementById("price-val").textContent="Under \u20B95,000";
   setCat("All");buildFilterUI();renderGrid();
@@ -3570,7 +3592,7 @@ function renderHeroGrid(){
       const igBtn=reelUrl?`<div class="vig" onclick="event.stopPropagation();window.open('${reelUrl.replace(/'/g,"\\'")}','_blank','noopener')" title="View on Instagram">${IG_ICON}</div>`:"";
       const buyBtn=p?`<div class="vbuy" onclick="event.stopPropagation();openMo('${pidSafe}')">Buy Now</div>`:"";
       return`<div class="tile tile-video${featCls(true)}" onclick="toggleTileVideo(event,this)">
-        <video muted loop playsinline autoplay preload="metadata" poster="${_ix((p&&p.images&&p.images[0])||'',400).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
+        <video muted loop playsinline preload="none" poster="${_ix((p&&p.images&&p.images[0])||'',400).replace(/"/g,'&quot;')}" src="${t.videoUrl.replace(/"/g,'&quot;')}"></video>
         <div class="vplay" onclick="toggleTileVideo(event,this)">${PLAY_ICON}</div>
         <div class="vsound" onclick="toggleTileSound(event,this)">${SOUND_OFF_ICON}</div>
         ${igBtn}
@@ -5599,16 +5621,17 @@ function cartOnPop(){
   if(!at||ckStep==="placed")closeCart();else showCkStep(st);
   return mine();
 }
-let _cartBack=null;
+let _cartBack=null,_bagSeen=false;
 // The page reloaded in the middle of checkout (phones do this after a trip to another app).
 function resumeBagStep(){
   const at=CK_STEPS.indexOf(history.state&&history.state.cart)+1;
   if(!at||cartIsOpen())return;
-  if(cart.length){_ckDepth=at;openCart();}
+  if(cart.length&&!_bagSeen){_ckDepth=at;openCart();}
   else{_ckSwallow=Date.now()+1200;try{history.go(-at);}catch(e){}}
 }
 function openCart(){
   showCkStep("bag");if(cartIsOpen())return;
+  _bagSeen=true;
   const d=document.getElementById("cdrawer");_cartBack=document.activeElement;
   d.inert=false;d.classList.add("op");document.getElementById("cscrim").classList.add("op");lockScroll();loadRazorpay();
   setTimeout(()=>{if(cartIsOpen()&&!d.contains(document.activeElement))d.focus({preventScroll:true});},60);   // once the drawer is no longer hidden
@@ -6008,6 +6031,7 @@ async function startRazorpayPayment(order, chargeAmount){
     if(payBtn)payBtn.disabled=false;renderPayMethods();return true;};
   const payBtn=document.getElementById("ck-pay-btn-review");
   const errEl=document.getElementById("ck-err-review")||document.getElementById("ck-err");
+  if(errEl)errEl.style.display="none";
   if(payBtn){payBtn.disabled=true;payBtn.textContent="Preparing payment...";}
   if(typeof Razorpay==="undefined"){await loadRazorpay();if(stale())return;}
   if(typeof Razorpay==="undefined"){
@@ -6301,7 +6325,7 @@ function chkRoute(){
   parseMetaCheckout();
   applyFitLanding();
   if(window._productsReady)handlePayReturn();
-  else if(/[?&]paid=/.test(location.search)&&!window._payRetTimer)window._payRetTimer=setTimeout(handlePayReturn,6000);
+  else if(/[?&](paid=|payfail)/.test(location.search)&&!window._payRetTimer)window._payRetTimer=setTimeout(handlePayReturn,6000);
   try{const t=new URLSearchParams(location.search).get("track");
     if(t&&!window._trackLinkDone){window._trackLinkDone=true;history.replaceState(null,"",location.pathname==="/"?"/":location.pathname);
       setTimeout(()=>{if(typeof openOrderTracker==="function")openOrderTracker(String(t).slice(0,30).toUpperCase());},300);}}catch(e){}
@@ -6736,8 +6760,15 @@ async function loadPublished(){
 const SUPABASE_URL = "https://fhiivshoikcnanbvdtxm.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_LPwVp36pEOfQIEchjefMfw_SmGNcxUt";
 let sbClient = null;
+// The first read of each table was already asked for in <head>: use that answer once.
+function _sbFetch(u,o){
+  const k=String((u&&u.url)||u),e=window.__early&&window.__early[k],m=((o&&o.method)||(u&&u.method)||"GET").toUpperCase();
+  if(!e||m!=="GET")return window.fetch(u,o);
+  delete window.__early[k];
+  return e.then(r=>r.ok?r:window.fetch(u,o),()=>window.fetch(u,o));
+}
 function sbConnect(){
-  if(!sbClient){ try { if(typeof supabase!=="undefined") sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e) { /* supabase-js failed to load (offline, blocked, etc) */ } }
+  if(!sbClient){ try { if(typeof supabase!=="undefined") sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {global:{fetch:_sbFetch}}); } catch(e) { /* supabase-js failed to load (offline, blocked, etc) */ } }
   return sbClient;
 }
 // supabase-js no longer blocks the page, so anything that needs it waits here.
@@ -6844,6 +6875,7 @@ const _isAdminRoute = isAdminPath();
 const _isPreview = sessionStorage.getItem("ds_preview")==="1";
 (async function(){
   let usedSupabase = false;
+  const _slowT=setTimeout(()=>{const n=document.querySelector("#pgrid .np");if(n&&!window._productsReady)n.innerHTML='Still loading. Slow connection? <button class="ffb-edit" style="color:#A8321F" onclick="location.reload()">Try again</button>';},15000);
   try{renderCart();}catch(e){}      // the saved bag is on the phone already: show it without waiting for the shop
   if(!_isAdminRoute && !_isPreview){
     usedSupabase = await loadFromSupabaseIfAvailable();
@@ -6861,7 +6893,8 @@ const _isPreview = sessionStorage.getItem("ds_preview")==="1";
   if(!usedSupabase){
     loadPublished();
   }
-  if(/^#(shop|fit|reviews|story|nl|faq)$/.test(location.hash))setTimeout(()=>goTo(location.hash),60);
+  clearTimeout(_slowT);
+  {const to=_goLate||(/^#(shop|fit|reviews|story|nl|faq)$/.test(location.hash)?location.hash:"");_goLate=null;if(to)setTimeout(()=>goTo(to),60);}
   // deep links are handled by chkRoute() above — hash is cleared on first
   // successful match, so no retry timers needed.
 })();
