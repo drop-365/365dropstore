@@ -73,6 +73,13 @@
   to = "/index.html"
   status = 200
 
+# Short link for stories, the bio and WhatsApp during an offer: opens the shop on the
+# jeans. With no offer running it is just the shop.
+[[redirects]]
+  from = "/sale"
+  to = "/index.html"
+  status = 200
+
 # Owner admin. The storefront page serves /admin/ and, only on this route,
 # fetches /admin/panel.html, admin.css and admin.js — shoppers never download
 # them. Not linked anywhere; kept out of search by the X-Robots-Tag below.

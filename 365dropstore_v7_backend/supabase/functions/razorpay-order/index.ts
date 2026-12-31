@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { priceWithSale, type Priced } from "./sale.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -159,7 +160,7 @@ Deno.serve(async (req: Request) => {
 
     // COD charge read from admin settings server-side (never trusted from the browser).
     let codCharge = 0;
-    if (paymentMethod === "partial_cod") {
+    if (paymentMethod === "partial_cod" || (paymentMethod === "cod" && order.coupon)) {
       try {
         const { data: sc } = await sb.from("site_content").select("content").eq("id", 1).single();
         const cfg = sc?.content?.paymentConfig ?? {};
@@ -170,6 +171,29 @@ Deno.serve(async (req: Request) => {
       } catch (_) {
         codCharge = 0;
       }
+    }
+
+    // v26: the two-jeans offer (see sale.ts). Only an order that carries a code comes
+    // through here; every other order takes the same path as before. The prices, the dates
+    // and the money off all come from our own tables, and the total the customer was shown
+    // has to match the answer, or the order stops here before anything is created or charged.
+    let priced: Extract<Priced, { ok: true }> | null = null;
+    if (order.coupon) {
+      const ids = [...new Set(order.items.map((i: any) => String(i.id || "")).filter(Boolean))];
+      const [sale, prods] = await Promise.all([
+        sb.from("sale_campaign").select("*").eq("id", 1).maybeSingle(),
+        sb.from("products").select("id,category,price,offer_price").in("id", ids),
+      ]);
+      if (sale.error || prods.error) {
+        await alertFailure("razorpay-order / offer lookup", (sale.error || prods.error)!.message, { order: order.orderId });
+        return json({ error: "Could not check the offer. Please try again. Nothing was charged." }, 500);
+      }
+      const r = priceWithSale(order.items, prods.data ?? [], sale.data, String(order.coupon), paymentMethod, Date.now());
+      if (!r.ok) return json({ error: r.error, saleIssue: r.issue }, 409);
+      if (order.total !== r.goods + (paymentMethod === "cod" ? codCharge : 0)) {
+        return json({ error: "A price changed while you were shopping. Refresh the page and try again. Nothing was charged.", saleIssue: "price" }, 409);
+      }
+      priced = r;
     }
 
     const codDue = paymentMethod === "partial_cod"
@@ -188,7 +212,7 @@ Deno.serve(async (req: Request) => {
     // pending row with the new method/amounts — but a row that is already paid
     // (or otherwise finalised) is never touched.
     const { data: existing, error: exErr } = await sb.from("orders")
-      .select("status").eq("order_id", order.orderId).maybeSingle();
+      .select("*").eq("order_id", order.orderId).maybeSingle();
     if (exErr) {
       await alertFailure("razorpay-order / lookup", exErr.message, { order: order.orderId });
       return json({ error: "Could not check order: " + exErr.message }, 500);
@@ -203,7 +227,7 @@ Deno.serve(async (req: Request) => {
       phone: order.phone,
       address: order.addr.trim(),
       pincode: order.pin,
-      items: order.items.map((it: any) => ({
+      items: priced ? priced.lines : order.items.map((it: any) => ({
         id: String(it.id || "").slice(0, 40),
         name: String(it.name), size: String(it.size || ""), color: String(it.color || ""),
         qty: it.qty, price: it.price,
@@ -226,6 +250,9 @@ Deno.serve(async (req: Request) => {
       Object.assign(insertData, attributionColumns(order.attribution));
     }
     if (email) insertData.email = email;
+    if (priced) Object.assign(insertData, { coupon_code: priced.code, discount: priced.discount });
+    // The same order tried again without the offer (it ended, or the bag changed).
+    else if (existing?.coupon_code) Object.assign(insertData, { coupon_code: null, discount: 0 });
 
     const { error: insertErr } = await sb.from("orders").upsert(insertData, { onConflict: "order_id" });
     if (insertErr) {
@@ -251,6 +278,7 @@ Deno.serve(async (req: Request) => {
           payment_mode: paymentMethod,
           order_total: String(grandTotal),
           cod_due: String(codDue),
+          ...(priced ? { coupon: priced.code, discount: String(priced.discount) } : {}),
         },
       }),
     });

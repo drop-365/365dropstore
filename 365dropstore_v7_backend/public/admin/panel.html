@@ -22,6 +22,7 @@
   <button class="atab" onclick="apTab('pnl')">P&amp;L</button>
   <button class="atab" onclick="apTab('dashboard')">Analytics</button>
   <button class="atab" onclick="apTab('payment')">Payments</button>
+  <button class="atab" onclick="apTab('sale')">Sale</button>
 </nav>
 <nav class="apsub aptabs" data-door="catalogue" style="display:none">
   <button class="atab" onclick="apTab('products')">Products</button>
@@ -990,6 +991,49 @@ Origin|Hand-checked by the founders before it ships..."></textarea>
       </div>
 
       <div class="pff full"><button class="btn btn-w" onclick="savePaySettings()" style="width:100%;justify-content:center">Save Payment Settings</button></div>
+    </div>
+  </div>
+  <!-- ===== SALE: the two-jeans offer (saleAdm* in admin.js) ===== -->
+  <div id="tab-sale" class="apsec sl" style="display:none">
+    <h3>Sale <button type="button" class="tb" onclick="saleAdmLoad()">↻ Refresh</button></h3>
+    <div class="sl-now" id="sl-now">
+      <div class="sl-now-t"><p class="sl-line" id="sl-line" role="status">Checking what customers see…</p><p class="sl-sub" id="sl-sub"></p></div>
+      <button type="button" class="sl-switch" id="sl-switch" role="switch" aria-checked="false" aria-label="Sale" onclick="saleAdmFlip()" disabled><span id="sl-switch-t">Off</span><i></i></button>
+      <p class="sl-msg" id="sl-sw-msg" role="alert"></p>
+    </div>
+    <div id="sl-body" hidden>
+      <div class="sl-h">What it has sold so far</div>
+      <div id="sl-res"></div>
+      <div class="sl-h">Settings</div>
+      <fieldset id="sl-form" class="sl-form" oninput="saleAdmChanged()">
+        <div class="pfgrid">
+          <div class="pff full"><label for="sl-name">Sale name (customers see this)</label><input type="text" id="sl-name" maxlength="40" autocomplete="off" placeholder="New Year offer"/></div>
+          <div class="pff"><label for="sl-start">Starts (India time)</label><input type="datetime-local" id="sl-start" max="2099-12-31T23:59"/></div>
+          <div class="pff"><label for="sl-end">Ends (India time)</label><input type="datetime-local" id="sl-end" max="2099-12-31T23:59"/></div>
+        </div>
+        <div class="sl-pays">
+          <div class="sl-pay"><b>Paying online</b><div class="sl-two">
+            <div class="pff"><label for="sl-pcode">Code</label><input type="text" class="sl-code" id="sl-pcode" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="NEWYEAR400"/></div>
+            <div class="pff"><label for="sl-poff">Money off (₹)</label><input type="number" id="sl-poff" min="0" max="1000" step="1" inputmode="numeric" placeholder="400"/></div></div></div>
+          <div class="sl-pay"><b>Cash on delivery (COD)</b><div class="sl-two">
+            <div class="pff"><label for="sl-ccode">Code</label><input type="text" class="sl-code" id="sl-ccode" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="COD400"/></div>
+            <div class="pff"><label for="sl-coff">Money off (₹)</label><input type="number" id="sl-coff" min="0" max="1000" step="1" inputmode="numeric" placeholder="400"/></div></div></div>
+        </div>
+        <p class="sl-note">Comes off once per order, when it has 2 or more jeans from the sale. The right code is added by itself at checkout.</p>
+        <div class="sl-h">Which jeans</div>
+        <div class="sl-scope" role="radiogroup" aria-label="Which jeans">
+          <label><input type="radio" name="sl-scope" id="sl-all" value="all" checked/><span>All jeans<small>Every jean in the shop, and any you add later</small></span></label>
+          <label><input type="radio" name="sl-scope" id="sl-some" value="selected"/><span>Only the jeans I pick<small id="sl-count"></small></span></label>
+        </div>
+        <div id="sl-pick" class="sl-pick" hidden>
+          <input type="search" id="sl-q" placeholder="Search by name, cut or price" aria-label="Search jeans" autocomplete="off" oninput="event.stopPropagation();saleAdmSearch()"/>
+          <div class="sl-cuts" id="sl-cuts"></div>
+          <div class="sl-list" id="sl-list"></div>
+        </div>
+      </fieldset>
+      <div class="sl-h">What a customer pays</div>
+      <div class="sl-eg" id="sl-eg"></div>
+      <div class="sl-save-row"><button type="button" class="btn btn-w sl-save" id="sl-save" onclick="saleAdmSaveForm()">Save changes</button><span class="sl-msg" id="sl-msg" role="alert"></span></div>
     </div>
   </div>
   <div id="tab-settings" class="apsec" style="display:none"><h3>SETTINGS <button class="btn btn-g" style="font-size:11px;padding:4px 10px;margin-left:8px" onclick="refreshSectionFromSupabase('settings')">↻ Refresh</button></h3>
