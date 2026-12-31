@@ -945,7 +945,7 @@ async function loadToday(){
 var AP_DOORS=[
   {id:"today",    label:"Today",     sections:["today"]},
   {id:"orders",   label:"Orders",    sections:["orders","lifeline"]},
-  {id:"money",    label:"Money",     sections:["pnl","dashboard","payment"]},
+  {id:"money",    label:"Money",     sections:["pnl","dashboard","payment","sale"]},
   {id:"catalogue",label:"Catalogue", sections:["products","add","lowstock","fits","sequence","vault"]},
   {id:"site",     label:"Site",      sections:["site","faq","sizeguide","banner","instagrid","stories","wall","reviews"]}
 ];
@@ -963,7 +963,7 @@ function _paintDoors(sec){
   for(var j=0;j<ns.length;j++)ns[j].style.display=(ns[j].getAttribute("data-door")===door)?"":"none";
   if(door)applyTabOrder();
 }
-function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl().then(function(){try{renderMoneyCharts();}catch(e){}});}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
+function apTab(t){{const _ap=document.getElementById("ap");if(_ap)_ap.classList.toggle("lf-wide",t==="lifeline");}const all=["today","lifeline","products","lowstock","dashboard","pnl","sequence","orders","add","site","banner","vault","wall","fits","reviews","stories","instagrid","faq","sizeguide","payment","sale","settings"];all.forEach(id=>{const e=document.getElementById("tab-"+id);if(e)e.style.display=id===t?"block":"none";});document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("act",_tabKey(b)===t));_apCur=t;_paintDoors(t);if(t==="products"){ldProds();apSts();}if(t==="lowstock"){try{renderStockAlert();}catch(e){}}if(t==="payment"){loadPaySettings();}if(t==="sale"){saleAdmLoad();}if(t==="dashboard"){renderDashboard();}if(t==="pnl"){loadPnl().then(function(){try{renderMoneyCharts();}catch(e){}});}if(t==="sequence"){renderSequenceList();}if(t==="sizeguide"){renderSizeModelsList();}if(t==="vault"){loadVaultAdmin();}if(t==="wall"){loadWallAdmin();}
   if(t==="dashboard"){loadOrdersFromSupabase().then(()=>renderDashboard());}
   if(t==="orders"){rnAdmOrders();loadOrdersFromSupabase().then(ok=>{if(ok)rnAdmOrders();});loadAbandonedCount();_woHook("orders");}if(t==="reviews")rnAdmRev();if(t==="site")loadSiteEd();if(t==="fits")loadFitsAdmin();if(t==="settings"){loadPaletteAdmin();loadGlobalScAdmin();rnStorageView();}if(t==="banner")loadBannerAdmin();if(t==="stories")renderStoryAdmin();if(t==="instagrid")renderHeroGridAdmin();if(t==="faq")renderFaqAdmin();if(t==="sizeguide")renderSizeGuideAdmin();if(t==="today"){renderToday();loadToday();}}
 function apSts(){const tot=products.length,sold=products.filter(p=>p.badges&&p.badges.includes("sold")).length,cats=[...new Set(products.map(p=>p.category))].length;document.getElementById("apstats").innerHTML=`<div class="apstat"><div class="v">${tot}</div><div class="k">Total</div></div><div class="apstat"><div class="v">${tot-sold}</div><div class="k">Active</div></div><div class="apstat"><div class="v">${sold}</div><div class="k">Sold Out</div></div><div class="apstat"><div class="v">${cats}</div><div class="k">Categories</div></div>`;}
@@ -1727,6 +1727,7 @@ async function loadOrdersFromSupabase(){
       courierPartner:o.courier_partner||"",
       courierOrderId:o.courier_order_id||"",
       paymentId:o.payment_id||"",   // shown on the invoice
+      couponCode:o.coupon_code||"",discount:Number(o.discount)||0,   // already inside the item prices and the total
       email:o.email||"",
       channel:o.channel
     }));
@@ -1734,6 +1735,12 @@ async function loadOrdersFromSupabase(){
     return true;
   }catch(e){return false;}
 }
+// What the sale took off the jeans that are still on the order. Read from the lines, not the order: after an edit
+// that takes a jean off, the order's own figure would be too high to print on a bill.
+function _cpnInItems(items){return (items||[]).reduce((a,i)=>a+(Number(i.list_price)>Number(i.price)?(i.list_price-i.price)*(Number(i.qty)||1):0),0);}
+// "NEWYEAR400, ₹400 off" on an order that used a sale code. Nothing on any other order.
+function _cpnTxt(code,off){off=Number(off)||0;return [code,off>0?inr(off)+" off":""].filter(Boolean).join(", ");}
+function _cpnTag(code,off){const t=_cpnTxt(code,off);return t?`<span class="cpn-tag">${_dspEsc(t)}</span>`:"";}
 let abandonedOrders=[];
 let _abExpanded=false;
 async function loadAbandonedCount(){
@@ -2007,7 +2014,7 @@ function lfRender(){
          <div class="lf-row"><span>Lifetime spend</span><b>${inr(spend)}</b></div>
          ${usual?`<div class="lf-row"><span>Usual size</span><b>${_lfE(usual[0])}</b></div>`:""}</div>
        <div class="lf-card"><div class="lf-k">💳 Payment</div><div><span class="lf-pill ${st.cls}">${_lfE(o.status==="awaiting_payment"?(o.pay_fail_reason?"Failed":"Not paid"):(["confirmed","fulfilled"].includes(o.status)?"Paid":st.txt))}</span></div>
-         <div class="lf-amt">${inr(o.total)}</div>
+         <div class="lf-amt">${inr(o.total)}</div>${_cpnTag(o.coupon_code,o.discount)}
          <div class="lf-row"><span>Mode</span><b>${_lfE(_lfPayMode(o))}</b></div>
          ${o.payment_mode==="partial_cod"?`<div class="lf-row"><span>Paid online</span><b>${inr(o.amount_paid_online)}</b></div><div class="lf-row"><span>Cash at delivery</span><b style="color:var(--lf-bad)">${inr(o.cod_due)}</b></div>`:""}
          ${o.payment_id?`<div class="lf-row"><span>Payment ID</span><b style="font-size:12px">${_lfE(o.payment_id)}<button class="lf-ic" onclick="lfCopy('${_lfE(o.payment_id)}','Payment ID copied')">⧉</button></b></div>`:""}
@@ -2083,6 +2090,7 @@ function lfBill(){
    <tr><td>Shipping</td><td style="color:var(--lf-info)">FREE</td></tr>
    ${o.payment_mode==="partial_cod"?`<tr><td>Paid online</td><td>${inr(o.amount_paid_online)}</td></tr><tr class="due"><td>Due at delivery (cash)</td><td>${inr(o.cod_due)}</td></tr>`:""}
    <tr class="tot"><td>Order total</td><td>${inr(o.total)}</td></tr></table>
+   ${_cpnInItems(o.items)>0?`<div style="color:var(--lf-sub);font-size:12.5px;margin-top:6px">Prices include ${inr(_cpnInItems(o.items))} off${o.coupon_code?` (${_lfE(o.coupon_code)})`:""}</div>`:""}
    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="lf-btn" onclick="lfCopy(${_lfE(JSON.stringify((o.items||[]).map(i=>`${i.name} (${i.size||"-"}) x${i.qty||1} = ₹${(+i.price||0)*(+i.qty||1)}`).join("\n")+`\nTotal ₹${o.total}`))},'Bill copied')">📋 Copy bill</button></div>`);
 }
 function lfWaUpdate(kind){
@@ -2105,17 +2113,41 @@ setTimeout(_lfDrawRecent,0);
    and who came back and bought (server matches by phone). */
 let _abTab="todo";
 function _abFirst(n){n=String(n||"").trim().split(/\s+/)[0]||"";return n?n.charAt(0).toUpperCase()+n.slice(1).toLowerCase():"";}
+// One line per jean and size. The offer can put the same jean on two lines (a pair with money
+// off and a third at full price), and the bag link keeps only the bigger of two repeats.
+function _abLines(o){
+  const by=new Map();
+  (o.items||[]).filter(i=>i&&(i.id||i.name)).forEach(i=>{
+    const id=i.id||("name:"+i.name),k=id+"~"+(i.size||""),q=Math.max(1,parseInt(i.qty,10)||1),had=by.get(k);
+    if(had)had.qty+=q;else by.set(k,{...i,id,qty:q});
+  });
+  return [...by.values()];
+}
+// How many jeans in this bag still count for the offer. A size that has sold out since doesn't: the link leaves it out.
+function _abSaleJeans(o){
+  if(!(typeof saleOn==="function"&&typeof saleTakes==="function"&&typeof saleShows==="function"&&saleShows()))return 0;
+  return _abLines(o).reduce((n,i)=>{
+    const p=products.find(x=>x.id===i.id)||products.find(x=>(x.name||"").toLowerCase()===String(i.name||"").toLowerCase());
+    return n+(p&&saleTakes(p)&&!isSold(p)&&!(p.oosizes||[]).includes(i.size)?i.qty:0);},0);
+}
+function _abSaleLine(n){   // the shop's own wording, so it never promises more than the checkout gives
+  const amt=saleOffTxt(),only=saleOnlyTxt();
+  return n>1?`${amt.charAt(0).toUpperCase()+amt.slice(1)} off for 2 jeans is already on your bag${only}.`
+    :`${sale.name}: add one more jean${sale.scope==="selected"?" from the offer":""} and ${amt} comes off${only}.`;
+}
 function abResumeLink(o){
-  const parts=(o.items||[]).filter(i=>i&&(i.id||i.name)).map(i=>[i.id||("name:"+i.name),i.size||"",Math.max(1,parseInt(i.qty,10)||1)].map(x=>encodeURIComponent(String(x))).join("~"));
+  const parts=_abLines(o).map(i=>[i.id,i.size||"",i.qty].map(x=>encodeURIComponent(String(x))).join("~"));
   return "https://365dropstore.com/checkout?bag="+parts.join(",")+"&utm_source=whatsapp&utm_medium=recovery";
 }
 function abMessage(o){
   const fn=_abFirst(o.customer_name);
-  const it=(o.items||[]);const first=it[0]||{};
+  const it=_abLines(o);const first=it[0]||{};
   let itemTxt=_abItemName(first.name)+(first.size?` in ${first.size}`:"");
   if(it.length>1)itemTxt+=` (+${it.length-1} more)`;
   const cfg=(typeof getPayCfg==="function")?getPayCfg():{};
-  const tot=Number(o.total)||0;
+  // What the bag costs now: the discount it carried goes back on, today's COD discount comes off.
+  const inSale=_abSaleJeans(o);
+  const tot=Math.max(0,(Number(o.total)||0)+(Number(o.discount)||0)-(inSale>1?Number(sale.codOff)||0:0));
   let adv=0;try{if(cfg.partialCod)adv=computePartialAdvance(cfg,tot);}catch(e){}
   const lines=[
     `Hi${fn?" "+fn:""} 👋 365 Drop Store here.`,
@@ -2123,6 +2155,7 @@ function abMessage(o){
     ``,
     `Your bag is saved, finish in one tap:`,
     abResumeLink(o)];
+  if(inSale)lines.push(``,_abSaleLine(inSale));
   const fk=_payFailKind(o.pay_fail_reason);
   if(fk==="unsupported")lines.push(``,`(Some wallet apps like FamPay can't pay us. GPay, PhonePe or Paytm work fine.)`);
   else if(fk==="timeout")lines.push(``,`(UPI requests expire in a few minutes, so approve it in your UPI app right away.)`);
@@ -2164,7 +2197,7 @@ function renderAbandonedList(){
 }
 function _abRow(x){
   const o=x.o;
-  const items=(o.items||[]).map(i=>`${_dspEsc(_abItemName(i.name))}${i.size?` · ${_dspEsc(i.size)}`:""}${(i.qty||1)>1?` ×${i.qty}`:""}`).join("<br>")||"—";
+  const items=_abLines(o).map(i=>`${_dspEsc(_abItemName(i.name))}${i.size?` · ${_dspEsc(i.size)}`:""}${i.qty>1?` ×${i.qty}`:""}`).join("<br>")||"—";
   const mode=o.payment_mode==="partial_cod"?"Partial COD":o.payment_mode==="cod"?"COD":"Prepaid";
   let actions="";
   if(x.state==="won"){
@@ -2180,7 +2213,7 @@ function _abRow(x){
   const why=`<span class="ab-why ab-why-${fk}">${_PAY_FAIL_LABEL[fk]||"Payment failed"}${(o.pay_fail_count||0)>1?` ×${o.pay_fail_count}`:""}</span>`;
   return `<div class="ab-row ab-${x.state}">
     <div class="ab-top"><b>${_dspEsc(o.customer_name||"—")}</b><span>${o.phone?_dspEsc(o.phone):""}</span>${why}<span class="ab-ago">${_abAgo(o.placed_at)}${x.attempts>1?` · ${x.attempts} tries`:""}</span></div>
-    <div class="ab-mid"><div class="ab-items">${items}</div><div class="ab-val">${o.total?inr(o.total):"—"}<small>${mode}</small></div></div>
+    <div class="ab-mid"><div class="ab-items">${items}${_cpnTag(o.coupon_code,o.discount)}</div><div class="ab-val">${o.total?inr(o.total):"—"}<small>${mode}</small></div></div>
     ${fresh?`<div class="ab-note">Just left — they may still be paying. Best to message after 30 min.</div>`:""}
     <div class="ab-act">${actions}</div></div>`;
 }
@@ -2580,6 +2613,7 @@ table{border-collapse:collapse}
 .sum .tot td{border-top:2px solid #111;font-weight:800;font-size:16px;padding-top:10px}
 .pay{margin:22px 32px 0;padding:12px 16px;border:1px solid #e5e5e5;border-radius:6px}.pay table{width:100%}.pay td{padding:4px 0;vertical-align:top}
 .items tfoot td{border-top:2px solid #111;border-bottom:0;font-weight:800;padding-top:10px}
+.off{margin:8px 32px 0;padding:0 6px;color:#444;font-size:12px}
 .words{margin:16px 32px 0;padding-top:12px;border-top:1px solid #e5e5e5}
 .words b{display:block;margin-top:3px;font-size:15px}
 .decl{display:flex;gap:28px;align-items:flex-end;margin:24px 32px 0;font-size:11.5px;color:#444;line-height:1.55}
@@ -2601,6 +2635,7 @@ table{border-collapse:collapse}
  <table class="items"><thead><tr><th>#</th><th>Item</th><th class="c">Size</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
  <tbody>${rows}</tbody>
  <tfoot><tr><td></td><td class="r">Total</td><td></td><td class="c">${qty} NOS</td><td></td><td class="r">${money(goods)}</td></tr></tfoot></table>
+ ${_cpnInItems(items)>0?`<div class="off">Prices include ${money(_cpnInItems(items))} off${o.couponCode?` (${e(o.couponCode)})`:""}</div>`:""}
  ${sum.length?`<div class="sum"><table>${sum.join("")}</table></div>`:""}
  <div class="words"><div class="lbl">Amount chargeable (in words)</div><b>${e(amountInWords(total))}</b></div>
  <div class="pay"><div class="lbl">Payment</div><table>${pay.map(([l,a])=>`<tr><td>${l}</td><td class="r">${money(a)}</td></tr>`).join("")}</table></div>
@@ -2674,7 +2709,7 @@ function rnAdmOrders(){
       <div id="ord-edit-${o.orderId}" class="oe-box" style="display:none"></div>
       <div style="font-size:13px;color:var(--off);margin-top:2px">${_dspEsc(o.addr)} — ${_dspEsc(o.pin)}</div>
       <div style="font-size:13px;color:var(--off);margin-top:8px;line-height:1.6">${itemsHtml}</div>
-      <div style="margin-top:8px;font-weight:700;color:var(--white)">Total: ${inr(o.total)}</div>
+      <div style="margin-top:8px;font-weight:700;color:var(--white)">Total: ${inr(o.total)} ${_cpnTag(o.couponCode,o.discount)}</div>
       ${o.trackingId?`<div style="margin-top:6px;font-size:12.5px;color:#2980B9">📦 ${_dspEsc(o.courierPartner)} · AWB ${_dspEsc(o.trackingId)}</div>`:""}${o.courierOrderId?`<div style="margin-top:3px;font-size:11.5px;color:var(--off)">🔒 Courier order ID (internal): <b>${_dspEsc(o.courierOrderId)}</b></div>`:""}${_shipWaBtns(o)}
       <div id="trk-editor-${o.orderId}" style="display:none;margin-top:10px;padding:12px;background:var(--bg2,rgba(0,0,0,.03));border-radius:8px;border:1px solid var(--line)">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2779,7 +2814,7 @@ function _retItemOpts(o,selIdx){
   const its=(o&&o.items)||[];
   if(!its.length)return '<option value="">No items recorded on this order</option>';
   return its.map((i,ix)=>{
-    const label=[i.name,i.size?"size "+i.size:"",i.color||"",(i.qty||1)>1?"x"+i.qty:""].filter(Boolean).join(" · ");
+    const label=[i.name,i.size?"size "+i.size:"",i.color||"",(i.qty||1)>1?"x"+i.qty:"",Number(i.price)>0?inr(i.price)+" each":""].filter(Boolean).join(" · ");
     return `<option value="${ix}"${String(ix)===String(selIdx)?" selected":""}>${_dspEsc(label)}</option>`;
   }).join("");
 }
@@ -3605,7 +3640,7 @@ async function saveOrderEdit(oid){
       const r=await fetch(SB_FN_BASE+"admin-orders",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY},body:JSON.stringify({password:_adminPw,action:"update",orderId:oid,updates})});
       const d=await r.json(); if(d.error)throw new Error(d.error);
       const x=d.order;
-      if(o&&x)Object.assign(o,{name:x.customer_name,phone:x.phone,addr:x.address,pin:x.pincode,items:x.items||[],total:x.total,paymentMode:x.payment_mode||"prepaid",amountPaidOnline:x.amount_paid_online,codDue:x.cod_due,channel:x.channel});
+      if(o&&x)Object.assign(o,{name:x.customer_name,phone:x.phone,addr:x.address,pin:x.pincode,items:x.items||[],total:x.total,paymentMode:x.payment_mode||"prepaid",amountPaidOnline:x.amount_paid_online,codDue:x.cod_due,channel:x.channel,couponCode:x.coupon_code||"",discount:Number(x.discount)||0});
       if(x)_oeApplyDates(o,x);
     }catch(e){
       if(!dated)return fail(e.message||"Could not save. Try again.");
@@ -5050,3 +5085,190 @@ document.addEventListener("click",function(e){
   if(sm2){const d=sm2.parentElement;
     if(!d.open)plLoadShip().then(renderShipGrid).catch(err=>showToast("Could not load orders: "+err.message,false));}
 });
+
+/* ===== SALE (Money > Sale) =====
+   The two-jeans offer: one row, read and saved through the admin-sale function, which checks
+   every field and answers in plain sentences. Times here are India time whatever this computer
+   is set to. Each save reads the row again first, so a tab left open since morning can't switch
+   the sale back on after someone else switched it off, and the switch never undoes their edits. */
+let _saleAdm={saved:null,loaded:false,busy:"",picks:new Set(),results:null,skew:0,seq:0};
+const _SALE_KEYS=["name","enabled","starts_at","ends_at","prepaid_code","prepaid_off","cod_code","cod_off","scope","product_ids"];
+function _saleEl(id){return document.getElementById("sl-"+id);}
+function _saleTxt(id,t){const e=_saleEl(id);if(e.textContent!==t)e.textContent=t;}   // a screen reader repeats the line on every write
+function _saleMsg(id,t,cls){const e=_saleEl(id);e.textContent=t||"";e.className="sl-msg"+(cls?" "+cls:"");}
+async function _saleAdmCall(body){
+  if(!_adminPw)throw new Error("Your sign-in has expired. Refresh the page and sign in again.");
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);let r,d;
+  try{
+    r=await fetch(SB_FN_BASE+"admin-sale",{method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY},body:JSON.stringify({password:_adminPw,...body}),signal:ctl.signal});
+    d=await r.json();
+  }catch(e){throw Object.assign(new Error("Couldn't reach the server. Check your connection and try again."),{lost:true});}
+  finally{clearTimeout(t);}
+  if(d.error||!d.success)throw new Error(d.error||d.message||"The server didn't confirm it ("+r.status+"). Try again.");
+  return d;
+}
+function _saleAdmNow(){return Date.now()+_saleAdm.skew;}
+// Same order as saleStatus() in admin-sale/settings.ts. Worked out here too, so the line stays true while the tab is open.
+function _saleAdmStatus(){
+  const s=_saleAdm.saved,n=_saleAdmNow();if(!s)return "off";
+  return n>=Date.parse(s.ends_at)?"ended":!s.enabled?"off":n<Date.parse(s.starts_at)?"scheduled":"live";
+}
+function _saleAdmWhen(iso){   // "Thu 7 Jan, 11:59 pm", India time. The year only when it could be mistaken.
+  const p={},ms=Date.parse(iso);
+  new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true}).formatToParts(new Date(ms)).forEach(x=>p[x.type]=x.value);
+  return `${p.weekday} ${p.day} ${p.month}${Math.abs(ms-_saleAdmNow())>300*864e5?" "+p.year:""}, ${p.hour}:${p.minute} ${String(p.dayPeriod||"").toLowerCase()}`;
+}
+function _saleAdmIn(ms){   // "in 7 days 4 hours"
+  const m=Math.max(1,Math.floor(ms/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),x=(n,w)=>n?`${n} ${w}${n>1?"s":""}`:"";
+  return "in "+(d?[x(d,"day"),x(h,"hour")]:[x(h,"hour"),x(m%60,"minute")]).filter(Boolean).join(" ");
+}
+function _saleAdmDeal(s){
+  const a=[s.prepaid_off&&`${inr(s.prepaid_off)} off online (${s.prepaid_code})`,s.cod_off&&`${inr(s.cod_off)} off on COD (${s.cod_code})`].filter(Boolean);
+  return `${s.name}: ${a.join(" and ")} when they buy 2 jeans${s.scope==="selected"?` from your picked list (${s.product_ids.length} in it)`:""}.`;
+}
+function saleAdmPaintNow(){
+  const s=_saleAdm.saved,st=_saleAdmStatus(),sw=_saleEl("switch");
+  _saleEl("now").dataset.st=st;
+  if(!s){_saleTxt("line","Off. Customers see normal prices.");_saleTxt("sub","No sale is set up yet. Fill in the settings and save them first.");}
+  else{
+    _saleTxt("line",st==="live"?`Live now. Ends ${_saleAdmWhen(s.ends_at)} (${_saleAdmIn(Date.parse(s.ends_at)-_saleAdmNow())}).`
+      :st==="scheduled"?`Starts ${_saleAdmWhen(s.starts_at)}.`:st==="ended"?`Ended on ${_saleAdmWhen(s.ends_at)}.`:"Off. Customers see normal prices.");
+    _saleTxt("sub",st==="live"?_saleAdmDeal(s)
+      :st==="scheduled"?`Customers see normal prices until then. After that, ${_saleAdmDeal(s)}`
+      :st==="ended"?`Customers see normal prices. To run it again, pick a later end date below and save${s.enabled?"":", then switch it on"}.`
+      :(_saleAdmNow()<Date.parse(s.starts_at)?`If you switch it on, it starts ${_saleAdmWhen(s.starts_at)}. `:`If you switch it on, it is live right away and ends ${_saleAdmWhen(s.ends_at)}. `)+_saleAdmDeal(s));
+  }
+  // while the switch is saving it shows where it is going; if that fails it goes back
+  const on=_saleAdm.busy==="on"||(_saleAdm.busy!=="off"&&!!s&&s.enabled);
+  sw.hidden=false;sw.disabled=!s||!!_saleAdm.busy;sw.setAttribute("aria-checked",String(on));_saleTxt("switch-t",on?"On":"Off");
+}
+function _saleAdmPaint(){
+  const r=_saleAdm.results,s=_saleAdm.saved,n=v=>(Number(v)||0).toLocaleString("en-IN"),c=(v,k,sub)=>`<div><b>${v}</b><span>${k}</span>${sub?`<small>${sub}</small>`:""}</div>`;
+  saleAdmPaintNow();
+  _saleEl("body").hidden=false;
+  // null means the server could not read the orders. Never show that as zero.
+  _saleEl("res").innerHTML=!s?`<p class="sl-note">Nothing yet.</p>`:!r?`<p class="sl-note">Couldn't read the results. Press Refresh to try again.</p>`
+    :`<div class="sl-res">${c(n(r.orders),"Orders",`${n(r.prepaid)} online, ${n(r.cod)} COD`)}${c(n(r.jeans),"Jeans sold")}${c(inr(Number(r.sales)||0),"Sales")}${c(inr(Number(r.given)||0),"Money given off")}${c(n(r.unpaid),"Unpaid checkouts","Not in the figures here")}</div>
+      <p class="sl-note">Paid orders that used a sale code since ${_dspEsc(_saleAdmWhen(s.starts_at))}.</p>`;
+  _saleEl("save").disabled=!!_saleAdm.busy;_saleTxt("save",_saleAdm.busy==="form"?"Saving…":"Save changes");
+  _saleEl("form").disabled=_saleAdm.busy==="form";
+  saleAdmChanged(true);
+}
+function _saleAdmTake(d,fill){
+  const keep=!fill&&_saleAdm.loaded&&_saleAdmDirty();   // half-typed edits stay through a refresh or the switch
+  Object.assign(_saleAdm,{saved:d.sale||null,results:d.results||null,skew:(Date.parse(d.server_now)-Date.now())||0,loaded:true});
+  // The WhatsApp win-back message reads the storefront's copy of the offer, so that copy follows every save.
+  if(typeof saleUse==="function")try{saleUse(_saleAdmStatus()==="live"?{...d.sale,server_now:d.server_now}:null);}catch(e){}
+  if(!keep)_saleAdmFill();
+  saleAdmPicker();
+}
+async function saleAdmLoad(){
+  if(_saleAdm.busy)return;
+  const seq=++_saleAdm.seq;_saleMsg("sw-msg",_saleAdm.loaded?"Checking…":"");
+  try{const d=await _saleAdmCall({action:"get"});if(seq!==_saleAdm.seq)return;_saleMsg("sw-msg","");_saleAdmTake(d);_saleAdmPaint();}
+  catch(e){
+    if(seq!==_saleAdm.seq)return;
+    if(_saleAdm.loaded){_saleMsg("sw-msg","Couldn't refresh, so this may be out of date. "+e.message,"bad");return;}
+    _saleEl("now").dataset.st="err";_saleEl("switch").hidden=true;
+    _saleTxt("line","Couldn't read the sale settings.");_saleTxt("sub",e.message);
+  }
+}
+function _saleKey(s){   // equal when nothing a customer would notice is different; times to the minute, as the form shows them
+  const m=v=>Math.floor(Date.parse(v)/60000),t=v=>String(v==null?"":v).trim();
+  return s?JSON.stringify([t(s.name),!!s.enabled,m(s.starts_at),m(s.ends_at),t(s.prepaid_code),t(s.prepaid_off),t(s.cod_code),t(s.cod_off),s.scope,s.scope==="selected"?(s.product_ids||[]).map(String).sort():[]]):"";
+}
+// busy is "form", "on" or "off". make() turns the row as it stands on the server now into the row to save.
+async function _saleAdmPush(busy,msg,make){
+  if(_saleAdm.busy)return;
+  _saleAdm.busy=busy;_saleAdm.seq++;_saleMsg(msg,"Saving…");_saleAdmPaint();
+  let err=null;
+  try{
+    const now=(await _saleAdmCall({action:"get"})).sale,row=make(now||{}),sent={};
+    _SALE_KEYS.forEach(k=>sent[k]=row[k]);
+    let d;
+    try{d=await _saleAdmCall({action:"save",sale:sent});}
+    catch(e){   // no answer came back: it may have saved all the same, so look before saying it didn't
+      if(!e.lost)throw e;
+      d=await _saleAdmCall({action:"get"}).catch(()=>{throw e;});
+      if(_saleKey(d.sale)!==_saleKey(sent))throw e;
+    }
+    _saleAdmTake(d,busy==="form");
+  }catch(e){err=e;}
+  _saleAdm.busy="";_saleAdmPaint();
+  const st=_saleAdmStatus();
+  if(err)_saleMsg(msg,err.message,"bad");
+  else _saleMsg(msg,busy!=="form"?"Saved.":st==="live"?"Saved. Customers see this now.":st==="scheduled"?`Saved. Customers see it from ${_saleAdmWhen(_saleAdm.saved.starts_at)}.`
+    :`Saved. The sale ${st==="off"?"is off":"has ended"}, so customers see normal prices.`,"ok");
+}
+function saleAdmFlip(){   // the panic button: the saved settings with only on/off changed, never what is half typed below
+  if(!_saleAdm.saved)return;
+  const on=!_saleAdm.saved.enabled;
+  return _saleAdmPush(on?"on":"off","sw-msg",s=>({...s,enabled:on}));
+}
+function saleAdmSaveForm(){const f=_saleAdmForm();return _saleAdmPush("form","msg",s=>({...f,enabled:s.enabled===true}));}
+function _saleAdmForm(){
+  const v=id=>_saleEl(id).value.trim(),num=id=>v(id)===""?"":Number(v(id)),at=(id,sec)=>v(id)?v(id).slice(0,16)+sec+"+05:30":"",some=_saleEl("some").checked;
+  return {name:v("name").replace(/\s+/g," "),enabled:!!(_saleAdm.saved&&_saleAdm.saved.enabled),starts_at:at("start",":00"),ends_at:at("end",":59"),
+    prepaid_code:v("pcode").toUpperCase(),prepaid_off:num("poff"),cod_code:v("ccode").toUpperCase(),cod_off:num("coff"),
+    scope:some?"selected":"all",product_ids:some?[..._saleAdm.picks]:[]};
+}
+function _saleAdmDirty(){return !!_saleAdm.saved&&_saleKey(_saleAdmForm())!==_saleKey(_saleAdm.saved);}
+function _saleAdmFill(){
+  const s=_saleAdm.saved||{},set=(id,v)=>{_saleEl(id).value=v==null?"":v;},at=v=>v?_istInputValue(Date.parse(v)):"";
+  set("name",s.name);set("start",at(s.starts_at));set("end",at(s.ends_at));
+  set("pcode",s.prepaid_code);set("poff",s.prepaid_off);set("ccode",s.cod_code);set("coff",s.cod_off);
+  const some=s.scope==="selected";_saleEl("some").checked=some;_saleEl("all").checked=!some;
+  _saleAdm.picks=new Set(some?(s.product_ids||[]).map(String):[]);
+}
+function _saleIsJean(p){return /jean/i.test(p.category||"");}   // the same test the server uses for "All jeans"
+function _saleAdmJeans(){   // jeans, plus anything already picked. In stock first, sold out last.
+  return products.filter(p=>_saleIsJean(p)||_saleAdm.picks.has(String(p.id))).sort((a,b)=>isSold(a)-isSold(b)||String(a.name).localeCompare(String(b.name)));
+}
+function saleAdmPicker(){
+  const e=_dspEsc,cuts={},list=_saleAdmJeans();
+  list.forEach(p=>{const c=p.fit||"Other";cuts[c]=(cuts[c]||0)+1;});
+  _saleEl("cuts").innerHTML=Object.keys(cuts).sort((a,b)=>cuts[b]-cuts[a]).map(c=>`<button type="button" class="tb sl-cut" data-cut="${e(c)}" onclick="saleAdmCut(this.dataset.cut)">All ${e(c)} (${cuts[c]})</button>`).join("")
+    +`<button type="button" class="tb" onclick="saleAdmCut()">Clear all</button>`;
+  _saleEl("list").innerHTML=list.map(p=>{const out=isSold(p),img=(p.images||[])[0];
+    return `<label class="sl-row${out?" out":""}" data-cut="${e(p.fit||"Other")}" data-q="${e([p.name,p.fit,eff(p)].join(" ").toLowerCase())}"><input type="checkbox" value="${e(p.id)}"${_saleAdm.picks.has(String(p.id))?" checked":""} oninput="saleAdmTick(this)"/>
+      ${img?`<img src="${e(_ix(img,120))}" alt="" loading="lazy"/>`:`<i class="sl-noimg"></i>`}<span class="sl-nm"><b>${e(p.name)}</b><small>${e(p.fit||"Other")}, ${inr(eff(p))}</small></span><span class="sl-stk">${out?"Sold out":"In stock"}</span></label>`;}).join("")
+    +`<p class="sl-note" id="sl-none" hidden></p>`;
+  saleAdmSearch();
+}
+function saleAdmSearch(){
+  const w=_saleEl("q").value.toLowerCase().trim().split(/\s+/),rows=[...document.querySelectorAll("#sl-list .sl-row")];
+  rows.forEach(r=>{r.hidden=!w.every(x=>r.dataset.q.includes(x));});
+  const none=_saleEl("none"),left=rows.some(r=>!r.hidden);none.hidden=left;none.textContent=rows.length?"No jeans match that search.":"No jeans loaded. Refresh the page.";
+}
+function saleAdmTick(c){c.checked?_saleAdm.picks.add(c.value):_saleAdm.picks.delete(c.value);}   // the event then reaches the form, which runs saleAdmChanged
+function saleAdmCut(cut){   // every jean of a cut, or none at all when no cut is given. A second press on a full cut takes it off again.
+  const boxes=[...document.querySelectorAll("#sl-list input")].filter(b=>cut===undefined||b.closest(".sl-row").dataset.cut===cut),on=cut!==undefined&&!boxes.every(b=>b.checked);
+  if(cut===undefined)_saleAdm.picks.clear();
+  boxes.forEach(b=>{b.checked=on;saleAdmTick(b);});
+  saleAdmChanged();
+}
+// Runs on every key press in the form: the count, the example and the unsaved note.
+function saleAdmChanged(keepMsg){
+  const f=_saleAdmForm(),some=f.scope==="selected",jeans=_saleAdmJeans(),mine=jeans.filter(p=>_saleAdm.picks.has(String(p.id))),out=mine.filter(isSold).length;
+  _saleEl("pick").hidden=!some;
+  _saleTxt("count",`${mine.length} of ${jeans.length} picked${out?`, ${out} of them sold out`:""}`);
+  document.querySelectorAll("#sl-cuts .sl-cut").forEach(b=>{const l=jeans.filter(p=>(p.fit||"Other")===b.dataset.cut);b.setAttribute("aria-pressed",String(l.every(p=>_saleAdm.picks.has(String(p.id)))));});
+  const pool=some?mine:jeans.filter(_saleIsJean),live=pool.filter(p=>!isSold(p)),n={};
+  (live.length?live:pool).forEach(p=>{const x=Number(eff(p))||0;if(x)n[x]=(n[x]||0)+1;});
+  const prices=Object.keys(n).map(Number),usual=[...prices].sort((a,b)=>n[b]-n[a]||a-b)[0],top=Math.max(...prices);
+  _saleEl("eg").innerHTML=!prices.length?`<p>${some?"Pick at least one jean to see an example.":"No jeans loaded. Refresh the page."}</p>`
+    :[["Most jeans in the sale",usual],["Costliest jeans in the sale",top]].filter((x,i)=>!i||top!==usual).map(([k,x])=>`<p><b>${k}</b>${_dspEsc(_saleAdmEg(x,f))}</p>`).join("");
+  if(!keepMsg)_saleMsg("msg","");
+  const dirty=_saleAdm.busy!=="form"&&_saleAdmDirty(),m=_saleEl("msg");
+  if(dirty&&!m.textContent)_saleMsg("msg","You have changes that aren't saved","warn");
+  else if(!dirty&&m.classList.contains("warn"))_saleMsg("msg","");
+}
+// What two jeans at this price cost each way, with the shop's own COD settings.
+function _saleAdmEg(price,f){
+  const cfg=getPayCfg(),pair=price*2,po=Math.min(Number(f.prepaid_off)||0,pair),co=Math.min(Number(f.cod_off)||0,pair);
+  const goods=pair-co,cc=Number(cfg.codCharge)||0,adv=cfg.partialCod?computePartialAdvance(cfg,goods):0,due=goods+cc-adv;
+  return `Two ${inr(price)} jeans: `+(cfg.prepaid?`${inr(pair-po)} online${po?` with ${f.prepaid_code||"the online code"}`:", no money off"}. `:"Online payment is switched off in Payments. ")
+    +(cfg.partialCod||cfg.cod?`COD ${inr(goods+cc)}${co?` with ${f.cod_code||"the COD code"}`:", no money off"}: ${adv?`${inr(adv)} now, `:""}${inr(due)} at delivery${cc?` (includes ${inr(cc)} COD charge)`:""}.`:"COD is switched off in Payments.");
+}
+// The time left, and live turning into ended, while the tab stays open.
+setInterval(()=>{if(_apCur==="sale"&&_saleAdm.loaded&&!_saleAdm.busy)saleAdmPaintNow();},30000);

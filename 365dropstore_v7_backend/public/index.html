@@ -41,7 +41,7 @@ window.__early={};
   var U="https://fhiivshoikcnanbvdtxm.supabase.co/rest/v1/",K="sb_publishable_LPwVp36pEOfQIEchjefMfw_SmGNcxUt";
   function ask(q,one){var h={apikey:K,Authorization:"Bearer "+K};if(one)h.Accept="application/vnd.pgrst.object+json";
     var p=window.fetch(U+q,{headers:h});p.catch(function(){});window.__early[U+q]=p;}
-  ask("products?select=*");ask("reviews?select=*");ask("stories?select=*&order=display_order.asc");
+  ask("live_sale?select=*");ask("products?select=*");ask("reviews?select=*");ask("stories?select=*&order=display_order.asc");
   ["site_content","banner","fits","palette","global_size_chart","home_sections","insta_grid"].forEach(function(t){ask(t+"?select=content&id=eq.1",true);});
 }catch(e){}})();
 </script>
@@ -2293,6 +2293,72 @@ html,body,:where(a,button,input,select,textarea,label,summary,output,[onclick],[
 .shop .showcase.grid-mode:has(.tile-video:only-child) .vig{right:16px;top:16px}
 @media(max-width:860px){.shop .hright:has(.tile-video:only-child),.shop .hright:has(.hgrid:empty){padding:4px 0 28px}}
 </style>
+<style id="offer-css">
+/* ===== TWO-JEANS OFFER =====
+   Two hang tags, like the ones on a new pair: red for paying online, black for COD.
+   They hang in the first phone screen, next to the calendar. Drawn only while the offer is live. */
+.offer{margin:0 0 20px;max-width:440px}
+.offer.wait{min-height:258px}
+.of-h{font-family:var(--dsp);font-weight:400;font-size:32px;line-height:1.05;color:#141312}
+.of-p{margin-top:4px;font-size:15px;line-height:1.4;color:#3A3733}
+.of-tags{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 12px}
+.of-tag{position:relative;display:block;width:100%;text-align:left;color:#FFFFFF;transform-origin:50% -10px;animation:ofswing 1.5s cubic-bezier(.3,.6,.4,1) both}
+.of-tag+.of-tag{animation-delay:.12s}
+.of-tag::before{content:"";position:absolute;left:50%;top:-14px;width:1.5px;height:26px;background:#141312}
+.of-b{display:block;padding:24px 14px 13px;background:#C0392B;clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%,0 18px);
+  -webkit-mask:radial-gradient(circle at 50% 12px,transparent 4.5px,#000 5px);mask:radial-gradient(circle at 50% 12px,transparent 4.5px,#000 5px)}
+.of-cod .of-b{background:#141312}
+.of-b span{display:block;font-size:14px;font-weight:600}
+.of-b b{display:block;font-family:var(--dsp);font-weight:400;font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums}
+.of-b i{display:inline-block;margin-top:5px;padding:4px 8px;border:1.5px dashed rgba(255,255,255,.75);font-style:normal;font-weight:700;font-size:13px;letter-spacing:.03em}
+.of-n{font-size:13.5px;line-height:1.45;color:#5C5750}
+@keyframes ofswing{0%{transform:rotate(-5deg)}28%{transform:rotate(3.4deg)}52%{transform:rotate(-2deg)}76%{transform:rotate(1deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.of-tag{animation:none}}
+@media(min-width:769px){#hero .offer{margin:0 0 26px}.of-h{font-size:38px}}
+.tb-msg.tb-offer{color:#FFFFFF;font-weight:600;letter-spacing:0;text-transform:none;text-decoration:none}
+#topbar:has(.tb-offer){background:#C0392B}
+#topbar:has(.tb-offer) button{color:#FFFFFF}
+.shs.shs-offer{color:#A32A1D;font-weight:600}
+/* always its own line: next to the price it only just fitted, so cards changed height when the font arrived */
+.pprices:has(.ppair){display:block}
+.pprices .ppair{display:block;font-size:13px;line-height:18px;font-weight:600;color:#A32A1D;white-space:nowrap}
+.mo-offer{display:flex;gap:12px;align-items:center;margin:12px 0 4px;padding:12px 14px;border:1.5px solid #C0392B;border-radius:10px;font-size:14px;line-height:1.45;color:#3A3733}
+.mo-offer b{flex:none;font-family:var(--dsp);font-weight:400;font-size:22px;line-height:1.1;color:#C0392B}
+
+/* the bag: what is left to do for the offer, and jeans in the size already chosen */
+.bo{margin:16px 0 8px;padding:14px;border:1.5px solid #C0392B;border-radius:12px}
+.bo-top{display:flex;align-items:center;gap:12px}
+.bo-slots{flex:none;display:flex;gap:5px}
+.bo-slots>*{width:36px;height:48px;border-radius:6px;object-fit:cover}
+.bo-slots span{display:grid;place-content:center;border:1.5px dashed #C0392B;color:#C0392B;font-size:20px}
+.bo-top b{display:block;font-size:16px;line-height:1.3;color:#141312}
+.bo-top small{display:block;margin-top:2px;font-size:13.5px;line-height:1.4;color:#5C5750}
+.bo-h{margin:14px 0 8px;font-size:14px;font-weight:600;color:#141312}
+.bo-rail{display:flex;gap:10px;margin:0 -14px;padding:0 14px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-left:14px}
+.bo-rail::-webkit-scrollbar{display:none}
+@media(hover:hover) and (pointer:fine){.bo-rail{scrollbar-width:thin;padding-bottom:8px}.bo-rail::-webkit-scrollbar{display:block;height:6px}.bo-rail::-webkit-scrollbar-thumb{background:#CFCFCF;border-radius:3px}}
+.bo-it{position:relative;flex:0 0 124px;width:124px;min-width:0;scroll-snap-align:start}
+.bo-it a{display:block;min-width:0;color:#141312}
+.bo-it img{display:block;width:124px;height:118px;object-fit:cover;object-position:50% 88%;border-radius:8px;background:#F0F0F0}
+.bo-it a span{display:block;margin-top:6px;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo-it a small{display:block;font-size:13px;line-height:44px;color:#5C5750}
+.bo-it button{position:absolute;right:0;bottom:0;width:62px}
+.bo-it button,.bo-all{min-height:44px;border:1.5px solid #141312;border-radius:8px;font-size:14px;font-weight:700;color:#141312}
+.bo-all{width:100%;margin-top:12px}
+.cdsave{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;font-size:14.5px;color:#5C5750;font-variant-numeric:tabular-nums}
+.cdsave.off{color:#A32A1D;font-weight:600;margin-bottom:10px}
+.ck-payopt-body em{display:block;margin-top:3px;font-style:normal;font-size:13.5px;font-weight:600;color:#A32A1D}
+.ck-sumrow.off,.ck-sumrow.off span{color:#A32A1D;font-weight:600}
+.ck-code{margin:2px 0 16px}
+.ck-code form{display:flex;gap:8px}
+.ck-code input{flex:1;min-width:0;height:48px;padding:0 14px;border:1px solid rgba(20,19,18,.24);border-radius:10px;background:#FFFFFF;color:#141312;font-size:16px;text-transform:uppercase}
+.ck-code input::placeholder{text-transform:none;color:#6F6A63}
+.ck-code button{flex:none;min-width:84px;min-height:48px;border:1.5px solid #141312;border-radius:10px;font-size:14.5px;font-weight:700;color:#141312}
+.ck-code p:empty{margin:0}
+.ck-code p{margin-top:7px;font-size:14px;line-height:1.4;color:#5C5750}
+.ck-code p.ok{color:#1B7A45;font-weight:600}
+.ck-saved{font-size:15px;font-weight:600;color:#1B7A45}
+</style>
 <script defer data-domain="365dropstore.com" src="https://plausible.io/js/script.js"></script>
 
 <!-- ============================================================
@@ -2568,8 +2634,12 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
     <h1 class="hh1 rvh hd3" id="hero-h1"><span class="hero-gradient">365 DROP</span><span>STORE</span></h1>
     <p class="hsub rvh hd4" id="hero-sub">Premium denim, picked and wear-tested by us in Delhi. Wide-leg, baggy, straight. Dropped limited, worn everywhere.</p>
     <div class="hero-trust"><span class="trust-line js-trust"></span></div>
+    <div class="offer" id="offer" hidden></div>
+    <!-- Keep the offer's place while it loads, so the buttons don't jump. The date is only for that: whether the
+         offer shows is decided by the settings in admin. A returning phone remembers whether there was one last time. -->
+    <script>try{var d=localStorage.getItem("ds_sale");if(d==="1"||(d!=="0"&&Date.now()<1799346599000)){var o=document.getElementById("offer");o.className="offer wait";o.hidden=false;}}catch(e){}</script>
     <div class="hctas rvh hd5">
-      <a class="btn btn-w" href="/#shop" onclick="return navTo(event,'#shop')">Shop the drop</a>
+      <a class="btn btn-w" id="hero-shop" href="/#shop" onclick="return navTo(event,'#shop')">Shop the drop</a>
       <a class="btn btn-g" href="/#fit" onclick="return navTo(event,'#fit')">Find your size</a>
     </div>
     <div class="hstats rvh hd6">
@@ -2872,7 +2942,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
     <span class="rts-meta"><b id="rtsCount"></b></span>
     <span class="rts-quote" id="rtsQuote">"Quality way above the price. Heavyweight denim that actually lasts."</span>
   </div>
-  <div class="sh sr"><div><h2>SHOP ALL <span id="shopall-count" style="font-family:var(--bod);font-size:15px;color:var(--off);font-weight:400;text-transform:none;letter-spacing:0"></span></h2><p class="shs">Every cut, every wash, one place.</p></div></div>
+  <div class="sh sr"><div><h2>SHOP ALL <span id="shopall-count" style="font-family:var(--bod);font-size:15px;color:var(--off);font-weight:400;text-transform:none;letter-spacing:0"></span></h2><p class="shs" id="shop-sub">Every cut, every wash, one place.</p></div></div>
   <div class="fit-strip" id="fit-btns"><!-- populated by renderFitBtns() --></div>
   <div class="shopbar sr">
     <button class="fb" onclick="openFilters()">Filters</button>
@@ -3010,7 +3080,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
   <ol class="ck-steps" id="ck-steps"><li>Bag</li><li>Details</li><li>Pay</li></ol>
   <div id="ckview-bag" class="ckview active">
     <div class="cditems" id="cditems"></div>
-    <div class="cdfoot" id="cdfoot"><div class="cdrow"><span>Total</span><span class="cdtot" id="ctot">₹0</span></div><button class="ck-go" onclick="goToDetails()">Checkout</button><p class="cdnote" id="cdnote"></p></div>
+    <div class="cdfoot" id="cdfoot"><div id="cdcut"></div><div class="cdrow"><span>Total</span><span class="cdtot" id="ctot">₹0</span></div><button class="ck-go" onclick="goToDetails()">Checkout</button><p class="cdnote" id="cdnote"></p></div>
   </div>
   <div id="ckview-details" class="ckview ckview-details">
     <button class="ckback" onclick="backToBag()">‹ Back to bag</button>
@@ -3027,6 +3097,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
     <div id="ck-review-items"></div>
     <div id="ck-review-info"></div>
     <div id="ck-pay-methods"></div>
+    <div id="ck-code" class="ck-code" hidden></div>
     <div id="ck-pay-summary"></div>
     <button class="ck-ask" onclick="askBeforeBuying()">Have a question? WhatsApp us first</button>
     <div class="ck-cta"><p id="ck-err-review" role="alert" style="display:none"></p><button class="ck-go" id="ck-pay-btn-review" onclick="proceedToPayment()">Pay now</button><p class="cdnote">Secure payment by Razorpay</p></div>
@@ -3035,7 +3106,7 @@ if(h.indexOf("review-")!==-1){window._pendingReviewId=h.replace("#review-","").t
   <div id="ckview-placed" class="ckview ckview-placed">
     <div style="font-size:38px">✓</div>
     <h4 style="font-family:var(--dsp);font-size:22px">Payment Confirmed</h4>
-    <p style="color:var(--off);font-size:13.5px;line-height:1.6">Order ID <strong id="ck-orderid" style="color:#141312"></strong><br/>Your payment went through and your order is placed. We'll pack and dispatch within 24 hours — you can check your order status anytime using your Order ID and phone number.</p>
+    <p style="color:var(--off);font-size:13.5px;line-height:1.6">Order ID <strong id="ck-orderid" style="color:#141312"></strong><br/><span id="ck-saved" class="ck-saved" hidden></span>Your payment went through and your order is placed. We'll pack and dispatch within 24 hours — you can check your order status anytime using your Order ID and phone number.</p>
     <div class="tamper-note">
       <b>Before you accept the parcel &mdash; 30 seconds</b>
       <p>Every 365 Drop parcel leaves us sealed, with our invoice sticker on the packet. When the delivery agent hands it over, look at it first:</p>
@@ -3199,7 +3270,9 @@ function faqAnswer(a){const cc=getPayCfg().codCharge||0;
   return cc?String(a).replace(/Same price, same shipping, every method\.?/i,"Shipping is free on all of them. Partial COD adds a "+inr(cc)+" COD charge."):a;}
 function renderFaqSection(){
   const el=document.getElementById("faq-grid");if(!el)return;
-  el.innerHTML=faqItems.map(f=>`<details class="faq-item"><summary>${f.q}</summary><p>${faqAnswer(f.a)}</p></details>`).join("");
+  const cc=getPayCfg().codCharge||0,offer=!saleShows()?[]:[{q:_revEsc(`How does the ${sale.name} work?`),a:_revEsc(`Put any 2 jeans${sale.scope==="selected"?" from the offer":""} in your bag and ${saleOffTxt()} comes off${saleOnlyTxt()}, once per order. `
+    +(saleHasOnline()?`Paying online uses ${sale.prepaidCode}. `:"")+(saleHasCod()?`${getPayCfg().partialCod?"Partial COD":"COD"} uses ${sale.codCode}${cc?`, with the usual ${inr(cc)} COD charge`:""}. `:"")+`The code goes on by itself at checkout.`)}];
+  el.innerHTML=offer.concat(faqItems).map(f=>`<details class="faq-item"><summary>${f.q}</summary><p>${faqAnswer(f.a)}</p></details>`).join("");
 }
  let fCat="All",fSizes=[],fFits=[],fMaxPrice=5000,fShade="";
 // Payment config — stored in siteContent.paymentConfig, editable from admin
@@ -3425,16 +3498,19 @@ function _buildTopbar(){
   if(!Array.isArray(_tbMsgs))_tbMsgs=[];
   const bar=document.getElementById("topbar"),track=document.getElementById("tb-track"); if(!bar||!track)return;
   const lb=document.getElementById("live-banner"),lbt=document.getElementById("lb-text"),an=document.getElementById("ann-bar");
-  const parts=[];
-  if(lb&&lb.classList.contains("show")&&lbt)parts.push(lbt.textContent||"");
-  if(an)parts.push(an.textContent||"");
+  const parts=[],offer=saleShows();
+  if(offer)parts.push(`${sale.name}: 2 jeans, ${saleOffTxt()} off${saleOnlyTxt()}`);   // the only message while it runs
+  else{
+    if(lb&&lb.classList.contains("show")&&lbt)parts.push(lbt.textContent||"");
+    if(an)parts.push(an.textContent||"");
+  }
   const msgs=[...new Set(parts.join(" · ").split("·").map(t=>t.replace(/\s+/g," ").trim()).filter(Boolean))];
   if(!msgs.length){bar.hidden=true;return;}
   let dismissed=false;try{dismissed=localStorage.getItem(_tbKey(msgs))==="1";}catch(e){}
   if(dismissed){bar.hidden=true;return;}
   if(msgs.join("|")===_tbMsgs.join("|")&&!bar.hidden)return;   // nothing changed
   _tbMsgs=msgs;_tbIdx=0;
-  track.innerHTML=msgs.map((m,i)=>`<span class="tb-msg${i===0?" on":""}"><i></i><span class="tb-t">${_revEsc(m)}</span></span>`).join("");
+  track.innerHTML=offer?`<a class="tb-msg tb-offer on" href="/sale" onclick="return saleGo(event)"><span class="tb-t">${_revEsc(msgs[0])}</span></a>`:msgs.map((m,i)=>`<span class="tb-msg${i===0?" on":""}"><i></i><span class="tb-t">${_revEsc(m)}</span></span>`).join("");
   bar.hidden=false;
   clearInterval(_tbTimer);
   if(msgs.length>1){
@@ -3503,7 +3579,7 @@ function pcardHTML(p){
     const myFit=_ff&&!isSold(p)?(_ff.none?`<div class="pmyfit no">Not made in your size</div>`:_ff.oos?`<div class="pmyfit no">Your size ${_ff.best} is sold out</div>`:`<div class="pmyfit ok">✓ Your size: ${_ff.size}${_ff.swapped?" (closest in stock)":""}</div>`+(_ff.belt?`<div class="pmyfit belt">⚠ Loose at your waist · belt needed</div>`:"")):"";
     const slides=imgs.slice(0,6);
     const bgs=(p.badges||[]).concat(isSold(p)&&!(p.badges||[]).includes("sold")?["sold"]:[]).filter(b=>BM[b]).map(b=>`<span class="bdg ${BM[b].c}">${BM[b].t}</span>`).join("");
-    const pr=`<span class="pnow">${inr(eff(p))}</span>`;   // one honest price: no MRP strike-through or "% off" (brand.md)
+    const pr=`<span class="pnow">${inr(eff(p))}</span>`+pairTag(p);   // one honest price: no MRP strike-through or "% off" (brand.md)
     const _now=new Date();
     const szs=(p.sizes||[]).slice(0,5).map(s=>{
       if(!(p.oosizes||[]).includes(s))return `<span class="sz${_ff&&!_ff.oos&&!_ff.none&&_ff.size===s?" mine":""}">${s}</span>`;
@@ -4285,7 +4361,9 @@ function renderGrid(){
   list=list.filter(p=>eff(p)<=fMaxPrice);
   if(srt==="low")list.sort((a,b)=>eff(a)-eff(b));else if(srt==="high")list.sort((a,b)=>eff(b)-eff(a));else if(srt==="new")list.sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));else list.sort((a,b)=>(a.order||99)-(b.order||99));
   // Always push fully sold-out products below available ones
-  list.sort((a,b)=>(isSold(a)?1:0)-(isSold(b)?1:0));
+  // and, when only some jeans are in the offer, those come first
+  const first=srt==="def"&&saleShows()&&sale.scope==="selected";
+  list.sort((a,b)=>(isSold(a)?1:0)-(isSold(b)?1:0)||(first?(saleTakes(b)?1:0)-(saleTakes(a)?1:0):0));
   // When a colour is picked with no explicit sort, arrange the family
   // light -> dark so the customer sees the full tonal range in order.
   if(fShade&&(srt===""||srt==="default")){
@@ -5377,6 +5455,7 @@ function openMo(id,noPush){
       <h1 class="moname">${dispName(p)}</h1>
       <div class="moprices">${pr}</div>
       <div class="mo-sub"><span>${p.fit||p.category||''}</span>${proofHtml}${getSoldCount(p.id)>=SOLD_BADGE_MIN?`<span>${getSoldCount(p.id)} sold</span>`:''}</div>
+      <div id="mo-offer">${moOfferHtml(p)}</div>
       ${renderMoSizes(p)}
       ${(p.colors||[]).length>1?`<span class="mol">Colour</span><div class="chips">${p.colors.map((c,i)=>`<button class="chip${i===0?' sel':''}" onclick="pick('color','${c}',this)">${c}</button>`).join("")}</div>`:''}
       <div class="mo-buy">
@@ -5463,11 +5542,12 @@ function moApplyView(p,noPush){
   if(!noPush&&location.pathname!==target){layPush({pid:p.id},target);_moDepth++;}
 }
 function moRelatedHtml(p){
-  const pool=(products||[]).filter(x=>x.id!==p.id&&!isSold(x)&&(x.images||[]).length);
+  let pool=(products||[]).filter(x=>x.id!==p.id&&!isSold(x)&&(x.images||[]).length);
+  const two=saleShows()&&saleTakes(p)&&!isSold(p)?pool.filter(x=>saleTakes(x)):[];if(two.length)pool=two;
   const same=pool.filter(x=>x.fit&&x.fit===p.fit), rest=pool.filter(x=>!(x.fit&&x.fit===p.fit));
   const pick=same.concat(rest).slice(0,4);
   if(!pick.length)return "";
-  return `<div class="mo-related"><h3>YOU MAY ALSO LIKE</h3><div class="mo-rel-grid">${pick.map(x=>`<a class="mo-rel-card" href="${pUrl(x.id)}" onclick="return openFromLink(event,'${String(x.id).replace(/'/g,"")}')"><div class="mri"><img src="${_ixs(x.images[0],_cardW())}" alt="" loading="lazy" decoding="async"/></div><div class="mrn">${_revEsc(dispName(x))}</div><div class="mrp">${inr(eff(x))}</div></a>`).join("")}</div></div>`;
+  return `<div class="mo-related"><h3>${two.length?"PICK YOUR SECOND JEAN":"YOU MAY ALSO LIKE"}</h3><div class="mo-rel-grid">${pick.map(x=>`<a class="mo-rel-card" href="${pUrl(x.id)}" onclick="return openFromLink(event,'${String(x.id).replace(/'/g,"")}')"><div class="mri"><img src="${_ixs(x.images[0],_cardW())}" alt="" loading="lazy" decoding="async"/></div><div class="mrn">${_revEsc(dispName(x))}</div><div class="mrp">${inr(eff(x))}</div></a>`).join("")}</div></div>`;
 }
 /* ===== LAYERS =====
    Menu, search, filters, size sheet, size finder, photo zoom and stories each hold one history
@@ -5603,6 +5683,178 @@ function unbuyableInCart(){
     return why?{item:i,why}:null;
   }).filter(Boolean);
 }
+/* ===== TWO-JEANS OFFER =====
+   Any 2 jeans in the offer take money off, once per order. There is one code for paying online and one
+   for COD, and the right one goes on by itself. The settings live in Admin > Money > Sale and are read
+   from live_sale, which is empty unless the offer is on and inside its dates. razorpay-order works the
+   discount out again before anything is charged: supabase/functions/razorpay-order/sale.ts holds the
+   same rules as saleFor(), and offer.test.mjs next to it fails if the two ever disagree. */
+var sale,_saleT,_saleNo;   // no values here on purpose: the page calls these functions before this line has run
+function saleParse(r){
+  if(!r||!r.ends_at)return null;
+  return {name:r.name,start:Date.parse(r.starts_at),end:Date.parse(r.ends_at),prepaidCode:r.prepaid_code,prepaidOff:Number(r.prepaid_off)||0,
+    codCode:r.cod_code,codOff:Number(r.cod_off)||0,scope:r.scope,ids:Array.isArray(r.product_ids)?r.product_ids.map(String):[],
+    skew:Date.parse(r.server_now)-Date.now()||0};      // count down by our clock, not the phone's
+}
+function saleNow(){return Date.now()+(sale?sale.skew:0);}
+function saleOn(){return !!sale&&saleNow()>=sale.start&&saleNow()<sale.end;}
+function saleTakes(p){return saleOn()&&!!p&&(sale.scope==="selected"?sale.ids.includes(String(p.id)):/jean/i.test(p.category||""));}
+// How many jeans in these lines count, and what comes off for a payment method (null = nothing).
+function saleCount(items){return (items||[]).reduce((n,i)=>n+(saleTakes(products.find(p=>p.id===i.id))?Number(i.qty)||1:0),0);}
+function saleFor(items,method){
+  if(!saleOn())return null;
+  const online=method==="prepaid",off=online?sale.prepaidOff:sale.codOff,pair=[];
+  (items||[]).forEach(i=>{const p=products.find(x=>x.id===i.id);
+    if(saleTakes(p))for(let n=0;n<(Number(i.qty)||1)&&pair.length<2;n++)pair.push(eff(p));});
+  return off&&pair.length===2?{code:online?sale.prepaidCode:sale.codCode,off:Math.min(off,pair[0]+pair[1])}:null;
+}
+// Sets what an order costs with this payment method: sub is the list price, total is what they pay for the jeans.
+function saleSet(o,method){const s=saleFor(o.items,method);o.total=o.sub-(s?s.off:0);o.coupon=s?s.code:null;o.discount=s?s.off:0;return s;}
+function saleHasCod(){const c=getPayCfg();return !!(sale&&sale.codOff&&(c.partialCod||c.cod));}
+function saleHasOnline(){return !!(sale&&sale.prepaidOff&&getPayCfg().prepaid);}
+function saleShows(){return saleOn()&&(saleHasOnline()||saleHasCod());}
+// "₹400" when both codes give the same, "up to ₹400" when they differ.
+function saleOffTxt(){const a=saleHasOnline()?sale.prepaidOff:0,b=saleHasCod()?sale.codOff:0;return (a&&b&&a!==b?"up to ":"")+inr(Math.max(a,b));}
+function saleOnlyTxt(){return saleHasOnline()&&saleHasCod()?"":saleHasCod()?" on COD":" when you pay online";}
+// What two pairs at this price come to, COD charge included.
+function salePair(sum){
+  const c=getPayCfg(),cod=sum-sale.codOff,adv=c.partialCod?computePartialAdvance(c,cod):0;
+  return {online:saleHasOnline()?sum-sale.prepaidOff:0,cod:saleHasCod()?cod+(c.codCharge||0):0,now:adv,later:cod-adv+(c.codCharge||0)};
+}
+// The price most jeans in the offer carry, for the worked example.
+function saleUsual(){
+  const n={};products.filter(p=>saleTakes(p)&&!isSold(p)).forEach(p=>{const e=eff(p);n[e]=(n[e]||0)+1;});
+  return Number(Object.keys(n).sort((a,b)=>n[b]-n[a]||a-b)[0])||0;
+}
+function saleUse(row){
+  const was=saleOn(),x=saleParse(row);sale=x;LS.set("ds_sale",x?1:0);
+  clearInterval(_saleT);_saleT=x?setInterval(saleTick,30000):0;
+  return was!==saleOn();
+}
+// Runs every half minute and takes the offer down when it ends. The page itself never says when that is:
+// the founder keeps the end date in admin only.
+function saleTick(){
+  if(saleOn())return;
+  clearInterval(_saleT);if(sale&&saleNow()<sale.end)return;saleUse(null);saleDraw();
+}
+function saleDraw(){
+  renderOffer();buildTopbar();
+  if(!window._productsReady)return;
+  document.querySelectorAll("#pgrid .pcard[data-pid]").forEach(c=>{      // in place: redrawing the grid would throw the shopper back to the top
+    const w=c.querySelector(".pprices"),old=w&&w.querySelector(".ppair");if(!w)return;
+    if(old)old.remove();w.insertAdjacentHTML("beforeend",pairTag(products.find(p=>p.id===c.dataset.pid)));});
+  renderCart();renderFaqSection();
+  const m=document.getElementById("mo-offer");if(m&&ms.p){m.innerHTML=moOfferHtml(ms.p);const r=document.querySelector("#mo .mo-related");if(r)r.outerHTML=moRelatedHtml(ms.p);}
+  const o=window._pendingOrder;
+  if(o&&ckStep==="review"){const was=o.total;renderPayMethods();if(o.total!==was)payNote(saleMoved());}
+}
+function saleMoved(){return `${saleOn()?"The offer has changed":"The offer has ended"}. Your total is now ${inr(payTotal(window._pendingOrder))}. Nothing was charged.`;}
+function payTotal(o){return o.total+(_selectedPayMethod==="prepaid"?0:getPayCfg().codCharge||0);}      // what the summary shows, COD charge included
+// Asks again for the offer and today's prices. Used when the server says the total on screen is out of date.
+async function saleResync(){
+  try{
+    const [s,p,c]=await Promise.all([sbClient.from("live_sale").select("*"),sbClient.from("products").select("id,price,offer_price"),sbClient.from("site_content").select("content").eq("id",1).single()]);
+    if(c.data&&c.data.content&&c.data.content.paymentConfig)siteContent.paymentConfig=c.data.content.paymentConfig;
+    if(!s.error)saleUse((s.data||[])[0]);
+    (p.data||[]).forEach(x=>{const q=products.find(y=>y.id===x.id);if(q){q.price=x.price;q.offerPrice=x.offer_price;}});
+  }catch(e){}
+  cartReprice();
+  const o=window._pendingOrder;
+  if(o){o.items.forEach(i=>{const p=products.find(x=>x.id===i.id);if(p)i.price=eff(p);});o.sub=o.items.reduce((a,i)=>a+i.price*i.qty,0);renderReviewItems(o.items);}
+  saleDraw();
+}
+function saleAsk(){if(sbClient)sbClient.from("live_sale").select("*").then(x=>{if(!x.error){saleUse((x.data||[])[0]);saleDraw();}},()=>{});}
+function saleCopy(code){
+  const say=()=>showCustomerToast(`${_revEsc(code)} copied. It also goes on by itself at checkout.`);
+  try{navigator.clipboard.writeText(code).then(say,say);}catch(e){say();}
+}
+function saleGo(e){if(!plainTap(e))return true;goTo("#shop");return false;}
+
+// Home: the two tags.
+function renderOffer(){
+  const el=document.getElementById("offer"),go=document.getElementById("hero-shop");if(!el)return;
+  const u=saleShows()&&window._productsReady?saleUsual():0,show=u>0;
+  if(go)go.textContent=show?"Pick your 2 jeans":"Shop the drop";
+  const s=document.getElementById("shop-sub");
+  if(s){s.classList.toggle("shs-offer",show);s.textContent=!show?"Every cut, every wash, one place.":
+    sale.scope==="selected"?`Any 2 jeans marked “2 for” take ${saleOffTxt()} off${saleOnlyTxt()}.`:`Any 2 jeans, ${saleOffTxt()} off${saleOnlyTxt()}. It comes off in your bag.`;}
+  if(!show){if(window._productsReady&&(sale!==undefined||_saleNo)){el.hidden=true;el.classList.remove("wait");el.innerHTML="";}return;}      // no answer yet: keep its place
+  const x=salePair(u*2),tag=(cls,how,total,code)=>`<button type="button" class="of-tag${cls}" data-code="${_revEsc(code)}" aria-label="${how} ${inr(total)}, code ${_revEsc(code)}. Tap to copy the code"><span class="of-b"><span>${how}</span><b>${inr(total)}</b><i>${_revEsc(code)}</i></span></button>`;
+  el.innerHTML=`<h2 class="of-h">2 JEANS. ${saleOffTxt().toUpperCase()} OFF.</h2>
+    <p class="of-p">${_revEsc(sale.name)}. ${sale.scope==="selected"?"Any two of the jeans in it":"Any two, any cut, any size"}.</p>
+    <div class="of-tags">${x.online?tag("","Pay online",x.online,sale.prepaidCode):""}${x.cod?tag(" of-cod",getPayCfg().partialCod?"Partial COD":"COD",x.cod,sale.codCode):""}</div>
+    <p class="of-n">Total for two ${inr(u)} jeans${x.cod&&x.now?`. On COD you pay ${inr(x.now)} now and ${inr(x.later)} at delivery`:""}. The code goes on by itself.</p>`;
+  el.classList.remove("wait");el.hidden=false;
+}
+// Jeans card: "2 for ₹1,998".
+function pairTag(p){
+  if(!saleShows()||!saleTakes(p)||isSold(p))return "";
+  const x=salePair(eff(p)*2);return `<span class="ppair">2 for ${x.online?inr(x.online)+" online":inr(x.cod)+" on COD"}</span>`;
+}
+// Product page: what this jean costs as one of a pair.
+function moOfferHtml(p){
+  if(!saleShows()||!saleTakes(p)||isSold(p))return "";
+  const x=salePair(eff(p)*2);
+  return `<div class="mo-offer"><b>2 for ${inr(x.online||x.cod)}</b><span>Or mix it with any other jean${sale.scope==="selected"?" from the offer":""}, ${saleOffTxt()} comes off${saleOnlyTxt()}.${x.online&&x.cod?` COD ${inr(x.cod)}.`:""}</span></div>`;
+}
+// Bag: one more jean to go, with jeans in the size they already picked.
+function bagOfferHtml(){
+  const n=saleCount(cart);if(!saleShows()||n>=2)return "";
+  const mine=cart.map(i=>({i,p:products.find(x=>x.id===i.id)})).filter(x=>saleTakes(x.p)),a=mine[0];
+  const pic=a?`<img src="${_ix(a.i.image,160)}" alt=""/>`:"<span>+</span>";
+  const list=a&&a.i.size?products.filter(p=>saleTakes(p)&&p.fit===a.p.fit&&p.id!==a.p.id&&(p.images||[]).length&&!stockProblem(p,a.i.size)).sort((x,y)=>(x.order||99)-(y.order||99)).slice(0,8):[];
+  return `<div class="bo"><div class="bo-top"><div class="bo-slots" aria-hidden="true">${pic}<span>+</span></div><div><b>${n?"Add one more"+(sale.scope==="selected"?" from the offer":""):"Pick 2 jeans from the offer"}, ${saleOffTxt()} off</b><small>${sale.scope==="selected"?"Look for “2 for” on the jean":"Any cut, any size"}${saleOnlyTxt()?","+saleOnlyTxt():""}.</small></div></div>
+    ${list.length?`<div class="bo-h">${_revEsc(a.p.fit)} in size ${_revEsc(a.i.size)}</div><div class="bo-rail">${list.map(p=>`<div class="bo-it"><a href="${pUrl(p.id)}" data-open="${_revEsc(p.id)}"><img src="${_ixs(p.images[0],124)}" alt="" loading="lazy" decoding="async"/><span>${dispName(p)}</span><small>${inr(eff(p))}</small></a><button type="button" data-add="${_revEsc(p.id)}" data-size="${_revEsc(a.i.size)}" aria-label="Add ${dispName(p)}, size ${_revEsc(a.i.size)}">Add</button></div>`).join("")}</div>`:""}
+    <button type="button" class="bo-all" data-all="1">See all jeans</button></div>`;
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest&&e.target.closest(".bo [data-add],.bo [data-open],.bo [data-all],#offer .of-tag");if(!t)return;
+  if(t.dataset.code)saleCopy(t.dataset.code);
+  else if(t.dataset.all)closeCart(()=>goTo("#shop"));
+  else if(t.dataset.open){if(!plainTap(e))return;e.preventDefault();const id=t.dataset.open;closeCart(()=>openMo(id));}
+  else bagAdd(products.find(p=>p.id===t.dataset.add),t.dataset.size);
+});
+// Adds one pair straight from the bag, with the same checks as the product page.
+function bagAdd(p,size){
+  const why=stockProblem(p,size);if(why){showCustomerToast(_revEsc(why));renderCart();return;}
+  const color=(p.colors||[])[0]||"",key=p.id+size+color,ex=cart.find(i=>i.key===key);
+  if(ex)ex.qty=Math.min(maxQty(p,size),ex.qty+1);
+  else cart.push({key,id:p.id,name:p.name,price:eff(p),image:(p.images||[])[0]||"",size,color,qty:1,link:"https://365dropstore.com/p/"+p.id});
+  if(typeof fbq==="function")fbq("track","AddToCart",{content_name:p.name,content_ids:[p.id],content_type:"product",value:eff(p),currency:"INR"});
+  LS.set("ds_cart",cart);renderCart();
+  const d=document.getElementById("cdrawer");if(cartIsOpen())d.focus({preventScroll:true});
+}
+/* The bag keeps the price from the day a jean went in. If the shop's price has moved since, use today's:
+   it is what the product page shows, and the server refuses an offer order at any other price.
+   A jean that has been taken out of the shop cannot be sent, so it leaves the bag and we say so. */
+function cartReprice(){
+  let hit=false;const gone=cart.filter(i=>!products.some(x=>x.id===i.id));
+  if(gone.length){cart=cart.filter(i=>!gone.includes(i));hit=true;showCustomerToast(`${_revEsc(_abItemName(gone[0].name))} is no longer in the shop, so we took it out of your bag.`,{duration:6000});}
+  cart.forEach(i=>{const p=products.find(x=>x.id===i.id),e=p?eff(p):NaN;if(Number.isFinite(e)&&e>0&&i.price!==e){i.price=e;hit=true;}});
+  if(hit)LS.set("ds_cart",cart);
+}
+// Pay step: the code that is on, and a box for anyone who came with one.
+function renderCodeBox(say,ok){
+  const el=document.getElementById("ck-code"),o=window._pendingOrder;if(!el)return;
+  el.hidden=!saleShows()||!o;if(el.hidden){el.innerHTML="";return;}
+  if(!say){const s=saleFor(o.items,_selectedPayMethod);say=s?`${s.code} is on. ${inr(s.off)} off.`:"";ok=!!s;}
+  if(!el.firstChild)el.innerHTML='<form><input type="text" aria-label="Coupon code" placeholder="Coupon code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"/><button type="submit">Apply</button></form><p role="status"></p>';
+  const i=el.querySelector("input"),m=el.querySelector("p");
+  i.value=o.coupon||(ok?"":i.value);m.className=ok?"ok":"";if(m.textContent!==say)m.textContent=say;
+}
+document.addEventListener("submit",e=>{
+  if(!e.target.closest||!e.target.closest("#ck-code"))return;
+  e.preventDefault();
+  const o=window._pendingOrder,v=e.target.querySelector("input").value.trim().toUpperCase();if(!o)return;
+  if(!v){renderCodeBox();return;}
+  const cfg=getPayCfg(),cod=cfg.partialCod?"partial":"cod",to=v===sale.prepaidCode&&saleHasOnline()?"prepaid":v===sale.codCode&&saleHasCod()?cod:"";
+  if(!to){renderCodeBox(`${v} isn't a code we have running.`);return;}
+  if(!saleFor(o.items,to)){renderCodeBox(`${v} needs 2 jeans${sale.scope==="selected"?" from the offer":""} in the bag.${saleCount(o.items)===1?" Add one more and it goes on by itself.":""}`);return;}
+  const moved=to!==_selectedPayMethod;
+  pickPayMethod(to);
+  if(moved)renderCodeBox(to==="prepaid"?`${v} is for paying online, so we picked that for you.`:`${v} is for COD, so we picked that for you.`,true);
+});
+
 // CART
 function addCart(){const{p,size,color,qty}=ms;
   if(p&&!isSold(p)&&needsSize(p,size)){openSizeSheet(p);return;}
@@ -5638,7 +5890,9 @@ function syncBagCount(){
 }
 // What checkout really offers, read from the live payment settings.
 function bagNote(){
-  const cfg=getPayCfg(),sub=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const cfg=getPayCfg(),sub=cart.reduce((s,i)=>s+i.price*i.qty,0),cod=saleFor(cart,"partial");
+  if(cod&&cfg.partialCod){const t=sub-cod.off,adv=computePartialAdvance(cfg,t);
+    return `${cfg.prepaid?"Or partial":"Partial"} COD with ${cod.code}: ${inr(adv)} now, ${inr(t-adv+(cfg.codCharge||0))} at delivery${cfg.codCharge?` (includes ${inr(cfg.codCharge)} COD charge)`:""}.`;}
   if(cfg.partialCod&&sub)return (cfg.prepaid?"Pay online, or ":"Pay ")+inr(computePartialAdvance(cfg,sub))+" now and the rest on delivery"+(cfg.codCharge?" (COD adds "+inr(cfg.codCharge)+")":"")+".";
   if(cfg.cod&&cfg.prepaid)return "Pay online or cash on delivery.";
   return cfg.prepaid?"Pay by UPI, card or netbanking.":"";
@@ -5650,8 +5904,10 @@ function renderCart(){
   else box.innerHTML=cart.map(i=>{const k=_revEsc(i.key),n=_revEsc(cartName(i)),q=Number(i.qty)||1;
     return `<div class="cdit"><img src="${_ix(i.image,240)}" alt="" loading="lazy"/><div class="cin"><div class="cinm">${n}</div><div class="ciop">${cartOpts(i)}</div>
       <div class="ciq"><div class="stepper"><button type="button" data-key="${k}" data-d="-1" aria-label="One less ${n}"${q<=1?" disabled":""}>−</button><span>${q}</span><button type="button" data-key="${k}" data-d="1" aria-label="One more ${n}">+</button></div><button type="button" class="cirm" data-key="${k}" data-rm="1" aria-label="Remove ${n}">Remove</button></div></div>
-      <div class="cipr">${inr(i.price*q)}</div></div>`;}).join("");
-  document.getElementById("ctot").textContent=inr(cart.reduce((s,i)=>s+i.price*i.qty,0));
+      <div class="cipr">${inr(i.price*q)}</div></div>`;}).join("")+bagOfferHtml();
+  const sub=cart.reduce((s,i)=>s+i.price*i.qty,0),on=saleHasOnline()?saleFor(cart,"prepaid"):null,cut=document.getElementById("cdcut");
+  if(cut)cut.innerHTML=on?`<div class="cdsave"><span>Subtotal</span><span>${inr(sub)}</span></div><div class="cdsave off"><span>${_revEsc(on.code)}, paying online</span><span>−${inr(on.off)}</span></div>`:"";
+  document.getElementById("ctot").textContent=inr(sub-(on?on.off:0));
   const note=document.getElementById("cdnote");if(note)note.textContent="Free shipping. "+bagNote();
   const foot=document.getElementById("cdfoot");if(foot)foot.hidden=!cart.length;
   if(typeof renderIgPicks==="function"&&window._igPicks)renderIgPicks();
@@ -5712,6 +5968,7 @@ function resumeBagStep(){
 function openCart(){
   showCkStep("bag");if(cartIsOpen())return;
   _bagSeen=true;
+  if(window._productsReady&&sale===undefined)saleAsk();      // the offer never loaded: try again before they pay
   const d=document.getElementById("cdrawer");_cartBack=document.activeElement;
   d.inert=false;d.classList.add("op");document.getElementById("cscrim").classList.add("op");lockScroll();loadRazorpay();
   setTimeout(()=>{if(cartIsOpen()&&!d.contains(document.activeElement))d.focus({preventScroll:true});},60);   // once the drawer is no longer hidden
@@ -5755,7 +6012,7 @@ function submitCheckoutDetails(){
   }
 }
 function _submitCheckoutDetailsInner(){
-  if(typeof fbq==="function")fbq("track","InitiateCheckout",pixelItems(cart,cart.reduce((s,i)=>s+i.price*i.qty,0)));
+  if(typeof fbq==="function"){const s=saleFor(cart,"prepaid");fbq("track","InitiateCheckout",pixelItems(cart,cart.reduce((s,i)=>s+i.price*i.qty,0)-(s?s.off:0)));}
   const name=document.getElementById("ck-name").value.trim();
   // Chrome autofill sets input.value directly and can bypass maxlength,
   // sometimes injecting a "+91"/"91" country-code prefix or stray spaces
@@ -5821,9 +6078,9 @@ function _submitCheckoutDetailsInner(){
   // attribution travels with the order: razorpay-order writes it on the first
   // insert only, so a retry or a payment-method switch never rewrites it.
   const attribution=(typeof window.dsAttribution==="function")?window.dsAttribution():null;
-  window._pendingOrder={orderId,name,phone,email,addr,pin,items:cart.map(i=>({id:i.id,name:i.name,size:i.size,color:i.color,qty:i.qty,price:i.price})),total:sub,status:"pending",placedAt:Date.now(),wallOptin,attribution};
+  window._pendingOrder={orderId,name,phone,email,addr,pin,items:cart.map(i=>({id:i.id,name:i.name,size:i.size,color:i.color,qty:i.qty,price:i.price})),sub,total:sub,status:"pending",placedAt:Date.now(),wallOptin,attribution};   // renderPayMethods() takes the offer off total
   // populate the review screen
-  document.getElementById("ck-review-items").innerHTML=cart.map(i=>`<div class="cdit"><img src="${_ix(i.image,240)}" alt="" loading="lazy"/><div class="cin"><div class="cinm">${_revEsc(cartName(i))}</div><div class="ciop">${[cartOpts(i),i.qty>1?i.qty+" pairs":""].filter(Boolean).join(", ")}</div></div><div class="cipr">${inr(i.price*i.qty)}</div></div>`).join("");
+  renderReviewItems(cart);
   document.getElementById("ck-review-info").innerHTML=`<b>${_revEsc(name)}</b><br/>${_revEsc(phone)}${email?'<br/>'+_revEsc(email):''}<br/>${_revEsc(addr)}, ${_revEsc(pin)}`;
   // NOTE: the old #ck-review-total element was removed from the markup when
   // the payment-method summary (#ck-pay-summary, via renderPaySummary()) was
@@ -5846,6 +6103,9 @@ function _submitCheckoutDetailsInner(){
   }
 }
 let _selectedPayMethod="prepaid";
+function renderReviewItems(items){
+  document.getElementById("ck-review-items").innerHTML=items.map(i=>`<div class="cdit"><img src="${_ix(i.image||((products.find(p=>p.id===i.id)||{}).images||[])[0]||"",240)}" alt="" loading="lazy"/><div class="cin"><div class="cinm">${_revEsc(cartName(i))}</div><div class="ciop">${[cartOpts(i),i.qty>1?i.qty+" pairs":""].filter(Boolean).join(", ")}</div></div><div class="cipr">${inr(i.price*i.qty)}</div></div>`).join("");
+}
 
 /* ===== IN-APP BROWSERS (Instagram / Facebook / Snapchat) =====
    Their built-in browsers block Razorpay's pop-up from opening UPI apps
@@ -5894,29 +6154,34 @@ function handlePayReturn(){
     try{submitCheckoutDetails();}catch(e){}
     if(window._pendingOrder)window._pendingOrder.orderId=o.orderId;   // keep the same order, no duplicates
     if(pend.method){_selectedPayMethod=pend.method;renderPayMethods();}
-    setTimeout(()=>showCkRescue({reason:q.get("reason")||"",description:q.get("desc")||""}),200);
+    setTimeout(()=>{showCkRescue({reason:q.get("reason")||"",description:q.get("desc")||""});
+      const n=window._pendingOrder;if(n&&n.total!==o.total)payNote(saleMoved());},200);      // the offer ended while they were at the bank
   }else if((cart||[]).length){openCart();}
 }
 function renderPayMethods(){
-  const cfg=getPayCfg();
-  const sub=window._pendingOrder?window._pendingOrder.total:cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const cfg=getPayCfg(),o=window._pendingOrder,items=o?o.items:cart,list=o?o.sub:cart.reduce((s,i)=>s+i.price*i.qty,0);
+  // Each way to pay has its own code, so each has its own total. The order takes the one that is picked.
+  const cut=m=>{const s=saleFor(items,m);return s?s.off:0;},code=m=>{const s=saleFor(items,m);return s?`<em>${_revEsc(s.code)}: ${inr(s.off)} off</em>`:"";};
+  if(o)saleSet(o,_selectedPayMethod);
+  const sub=o?o.total:list-cut(_selectedPayMethod);
   const el=document.getElementById("ck-pay-methods");
   if(!el)return;
   let opts="";
   if(cfg.prepaid)opts+=`<label class="ck-payopt${_selectedPayMethod==="prepaid"?" on":""}" onclick="pickPayMethod('prepaid')"><input type="radio" name="paymethod" value="prepaid" ${_selectedPayMethod==="prepaid"?"checked":""}/>
-    <div class="ck-payopt-body"><b>Pay Online</b><span>UPI, Cards, Netbanking &middot; ${inr(sub)}</span></div></label>`;
+    <div class="ck-payopt-body"><b>Pay Online</b><span>UPI, Cards, Netbanking &middot; ${inr(list-cut("prepaid"))}</span>${code("prepaid")}</div></label>`;
   if(cfg.partialCod){
-    const adv=computePartialAdvance(cfg,sub);
-    const rem=sub-adv+(cfg.codCharge||0);
+    const goods=list-cut("partial"),adv=computePartialAdvance(cfg,goods);
+    const rem=goods-adv+(cfg.codCharge||0);
     opts+=`<label class="ck-payopt${_selectedPayMethod==="partial"?" on":""}" onclick="pickPayMethod('partial')"><input type="radio" name="paymethod" value="partial" ${_selectedPayMethod==="partial"?"checked":""}/>
-      <div class="ck-payopt-body"><b>Partial COD</b><span>Pay ${inr(adv)} now, ${inr(rem)} at delivery${cfg.codCharge?` (incl. ${inr(cfg.codCharge)} COD charge)`:""}</span></div></label>`;
+      <div class="ck-payopt-body"><b>Partial COD</b><span>Pay ${inr(adv)} now, ${inr(rem)} at delivery${cfg.codCharge?` (incl. ${inr(cfg.codCharge)} COD charge)`:""}</span>${code("partial")}</div></label>`;
   }
   if(cfg.cod){
-    const codTotal=sub+(cfg.codCharge||0);
+    const codTotal=list-cut("cod")+(cfg.codCharge||0);
     opts+=`<label class="ck-payopt${_selectedPayMethod==="cod"?" on":""}" onclick="pickPayMethod('cod')"><input type="radio" name="paymethod" value="cod" ${_selectedPayMethod==="cod"?"checked":""}/>
-      <div class="ck-payopt-body"><b>Cash on Delivery</b><span>${inr(codTotal)}${cfg.codCharge?` (includes ${inr(cfg.codCharge)} COD charge)`:""}</span></div></label>`;
+      <div class="ck-payopt-body"><b>Cash on Delivery</b><span>${inr(codTotal)}${cfg.codCharge?` (includes ${inr(cfg.codCharge)} COD charge)`:""}</span>${code("cod")}</div></label>`;
   }
   el.innerHTML=opts||"<p>No payment methods available. Please contact us on WhatsApp.</p>";
+  renderCodeBox();
   // update the summary
   renderPaySummary();
   // update button text
@@ -5933,7 +6198,9 @@ function renderPaySummary(){
   const el=document.getElementById("ck-pay-summary");if(!el)return;
   const cfg=getPayCfg();
   const sub=window._pendingOrder?window._pendingOrder.total:0;
-  let rows="<div class='ck-sumrow'><span>Subtotal</span><span>"+inr(sub)+"</span></div>";
+  const o=window._pendingOrder,off=o&&o.discount||0;
+  let rows="<div class='ck-sumrow'><span>Subtotal</span><span>"+inr(sub+off)+"</span></div>";
+  if(off)rows+="<div class='ck-sumrow off'><span>"+_revEsc(o.coupon)+"</span><span>−"+inr(off)+"</span></div>";
   rows+="<div class='ck-sumrow'><span>Shipping</span><span style='color:var(--ok)'>FREE</span></div>";
   if(_selectedPayMethod==="cod"&&cfg.codCharge){
     rows+="<div class='ck-sumrow'><span>COD Charge</span><span>"+inr(cfg.codCharge)+"</span></div>";
@@ -5950,11 +6217,15 @@ function renderPaySummary(){
   }
   el.innerHTML=rows;
 }
-function pickPayMethod(m){_selectedPayMethod=m;renderPayMethods();if(typeof hideCkRescue==="function")hideCkRescue();}
+function pickPayMethod(m){_selectedPayMethod=m;payNote("");renderPayMethods();if(typeof hideCkRescue==="function")hideCkRescue();}
+function payNote(t){const e=document.getElementById("ck-err-review");if(e){e.textContent=t;e.style.display=t?"block":"none";}}
 function proceedToPayment(){
   if(!window._pendingOrder){showCkStep("details");return;}
   const cfg=getPayCfg();
-  const order=window._pendingOrder;
+  const order=window._pendingOrder,was=order.total;
+  // The offer can end while someone sits on this screen. Never charge a total they have not seen.
+  saleSet(order,_selectedPayMethod);
+  if(order.total!==was){saleDraw();renderPayMethods();payNote(saleMoved());return;}
   if(_selectedPayMethod==="cod"){
     placeCodOrder(order,cfg);
   }else if(_selectedPayMethod==="partial"){
@@ -5983,6 +6254,8 @@ async function placeCodOrder(order,cfg){
       body:JSON.stringify({order:Object.assign({},order,{total:codTotal,paymentMethod:"cod",codCharge:cfg.codCharge||0,status:"confirmed"})})
     });
     const data=await res.json();
+    if(data.saleIssue){await saleResync();if(btn)btn.disabled=false;renderPayMethods();
+      const now=order.total+(getPayCfg().codCharge||0);payNote(now!==codTotal?`Your total is now ${inr(now)}. Nothing was charged. Check it and try again.`:data.error);return;}
     if(data.error)throw new Error(data.error);
     // COD order is placed immediately — no Razorpay sheet
     document.getElementById("ck-orderid").textContent=order.orderId;
@@ -6035,8 +6308,8 @@ function showCkRescue(err){
   const cfg=(typeof getPayCfg==="function")?getPayCfg():{};
   let partialBtn="";
   if(cfg.partialCod&&_selectedPayMethod==="prepaid"){
-    let adv=0;try{adv=computePartialAdvance(cfg,o.total);}catch(e){}
-    if(adv&&adv<o.total)partialBtn=`<button class="ckr-b ckr-alt" onclick="rescuePartial()">Pay just ${inr(adv)} now, rest on delivery</button>`;
+    let adv=0,later=0;try{const s=saleFor(o.items,"partial"),g=o.sub-(s?s.off:0);adv=computePartialAdvance(cfg,g);later=g-adv+(cfg.codCharge||0);}catch(e){}
+    if(adv&&adv<o.total)partialBtn=`<button class="ckr-b ckr-alt" onclick="rescuePartial()">Pay just ${inr(adv)} now, ${inr(later)} on delivery</button>`;
   }
   const refundNote=(kind!=="closed"&&kind!=="pin")?`<div class="ckr-note">If any money was deducted, your bank refunds it automatically.</div>`:"";
   box.innerHTML=`<div class="ckr-h">${c.h}</div><div class="ckr-s">${c.s}</div>
@@ -6054,7 +6327,7 @@ function rescueWhatsApp(){
   const o=window._pendingOrder||{};
   const lines=(o.items||[]).map(i=>`• ${i.name}${i.size?` (${i.size})`:""} ×${i.qty||1} — ${inr((i.price||0)*(i.qty||1))}`);
   const msg=[`Hi 365 Drop Store! I tried to order on the website but the payment didn't go through.`,``,
-    `Order: ${o.orderId||"—"}`,...lines,`Total: ${inr(o.total||0)}`,``,
+    `Order: ${o.orderId||"—"}`,...lines,waMoney(o,_selectedPayMethod),``,
     `Name: ${o.name||""}`,`Phone: ${o.phone||""}`,`Address: ${o.addr||""}${o.pin?` — ${o.pin}`:""}`,``,
     `Please help me complete the order 🙏`].join("\n");
   const url="https://wa.me/919990905969?text="+encodeURIComponent(msg);
@@ -6121,14 +6394,21 @@ async function startRazorpayPayment(order, chargeAmount){
     errEl.textContent="Payment couldn't load — check your connection and try again.";errEl.style.display="block";
     return;
   }
-  let rpOrder;
+  let rpOrder;const sent=Object.assign({},order);      // a copy: the offer can end while Razorpay is open, but this order keeps the price it was placed at
   try{
     const res=await fetch(SB_FN_BASE+"razorpay-order",{
       method:"POST",headers:{"Content-Type":"application/json","apikey":SB_APIKEY},
-      body:JSON.stringify({order:Object.assign({},order,{chargeAmount:chargeAmount,paymentMethod:order._paymentMethod||"prepaid"})})
+      body:JSON.stringify({order:Object.assign({},sent,{chargeAmount:chargeAmount,paymentMethod:sent._paymentMethod||"prepaid"})})
     });
     rpOrder=await res.json();
     if(stale())return;
+    if(rpOrder.saleIssue){
+      // The server's answer and this screen disagree (the offer ended, or a price moved). Fetch both again and let them decide.
+      const was=order.total;await saleResync();if(stale())return;
+      if(payBtn)payBtn.disabled=false;renderPayMethods();
+      payNote(order.total!==was?`Your total has changed to ${inr(payTotal(order))}. Nothing was charged. Tap Pay to go ahead.`:rpOrder.error);
+      return;
+    }
     if(rpOrder.error)throw new Error(rpOrder.error);
   }catch(e){
     if(stale())return;
@@ -6156,7 +6436,7 @@ async function startRazorpayPayment(order, chargeAmount){
         });
         const vdata=await vres.json();
         if(!vdata.ok)throw new Error(vdata.error||"verification failed");
-        await finalizeOrder(order,response.razorpay_payment_id,response);
+        await finalizeOrder(sent,response.razorpay_payment_id,response);
       }catch(e){
         errEl.textContent="Payment received but we couldn't verify it automatically. Please screenshot this screen and message us on WhatsApp with Payment ID: "+response.razorpay_payment_id;
         errEl.style.display="block";
@@ -6172,7 +6452,7 @@ async function startRazorpayPayment(order, chargeAmount){
   });
   if(inAppBrowser()){
     // remember the order so the return trip can show "order placed" (or restore the bag)
-    try{localStorage.setItem("ds_rzp_redirect",JSON.stringify({order,method:_selectedPayMethod,ts:Date.now()}));}catch(e){}
+    try{localStorage.setItem("ds_rzp_redirect",JSON.stringify({order:sent,method:_selectedPayMethod,ts:Date.now()}));}catch(e){}
     rzp.open();
     return;                      // the page navigates to Razorpay; no pop-up watcher needed
   }
@@ -6189,6 +6469,8 @@ async function finalizeOrder(order,paymentId,rzpResponse){
   // Show confirmation immediately — don't make the customer wait for network
   window._lastOrderPhone=order.phone;
   document.getElementById("ck-orderid").textContent=order.orderId;
+  {const e=document.getElementById("ck-saved");if(e){const cod=order._paymentMethod==="partial_cod"&&order._codRemaining;
+    e.innerHTML=(order.discount?`You saved ${inr(order.discount)} with ${_revEsc(order.coupon)}.<br/>`:"")+(cod?`Keep ${inr(cod)} ready for the delivery.<br/>`:"");e.hidden=!e.innerHTML;}}
   showCkStep("placed");
   cart=[];LS.set("ds_cart",cart);renderCart();
   document.getElementById("ck-name").value="";document.getElementById("ck-phone").value="";document.getElementById("ck-email").value="";document.getElementById("ck-addr").value="";document.getElementById("ck-pin").value="";
@@ -6213,8 +6495,17 @@ async function finalizeOrder(order,paymentId,rzpResponse){
     }
   }catch(e){console.error("public-orders failed:",e);}
   const lines=order.items.map(i=>`• ${i.name} (${i.size}, ${i.color}) x${i.qty} — ${inr(i.price*i.qty)}`);
-  const msg=`Hi 365 Drop Store!\n\n✅ PAID via Razorpay — Payment ID: ${paymentId}\n\nOrder ID: ${order.orderId}\n\nCustomer: ${order.name}\nPhone: ${order.phone}\nAddress: ${order.addr} — ${order.pin}\n\nOrder:\n\n${lines.join("\n\n")}\n\nTotal: ${inr(order.total)}\n\nPlease confirm delivery. Thanks!`;
+  const msg=`Hi 365 Drop Store!\n\n✅ ${order._paymentMethod==="partial_cod"?`COD ORDER, ${inr(order._codAdvance)} advance paid`:"PAID"} via Razorpay — Payment ID: ${paymentId}\n\nOrder ID: ${order.orderId}\n\nCustomer: ${order.name}\nPhone: ${order.phone}\nAddress: ${order.addr} — ${order.pin}\n\nOrder:\n\n${lines.join("\n\n")}\n\n${waMoney(order,order._paymentMethod||"prepaid",true)}\n\nPlease confirm delivery. Thanks!`;
   sendOrderToWA(msg);
+}
+// The money lines of a WhatsApp message. On COD they add the COD charge, and say what is paid and what is still to collect.
+function waMoney(o,method,paid){
+  const cc=method==="prepaid"?0:getPayCfg().codCharge||0,out=[];
+  if(o.discount)out.push(`${o.coupon}: -${inr(o.discount)}`);
+  if(cc)out.push(`COD charge: ${inr(cc)}`);
+  out.push(`Total: ${inr((o.total||0)+cc)}`);
+  if(paid&&method==="partial_cod")out.push(`Paid now: ${inr(o._codAdvance)}`,`TO COLLECT AT DELIVERY: ${inr(o._codRemaining)}`);
+  return out.join("\n");
 }
 function founderCta(){
   if(cart.length){openCart();}
@@ -6227,7 +6518,8 @@ function founderCta(){
 function askBeforeBuying(){
   if(!cart.length){window.open("https://wa.me/"+WA,"_blank");return;}
   const lines=cart.map(i=>`• ${i.name} (${i.size}, ${i.color}) x${i.qty}`);
-  const msg=`Hi! I have a question before ordering:\n\n${lines.join("\n")}\n\nTotal: ${inr(cart.reduce((s,i)=>s+i.price*i.qty,0))}\n\nMy question: `;
+  const o=window._pendingOrder||{total:cart.reduce((s,i)=>s+i.price*i.qty,0)};
+  const msg=`Hi! I have a question before ordering:\n\n${lines.join("\n")}\n\n${waMoney(o,_selectedPayMethod)}\n\nMy question: `;
   window.open("https://wa.me/"+WA+"?text="+encodeURIComponent(msg),"_blank");
 }
 function sendOrderToWA(msg){
@@ -6378,6 +6670,7 @@ function runMetaCheckout(){
 // (Map lives inside the function: chkRoute() first runs before this point
 // in the script, so a top-level const would not be initialised yet.)
 function applyFitLanding(){
+  if(/^\/sale\/?$/.test(location.pathname||"")&&window._productsReady){history.replaceState(history.state,"","/");setTimeout(()=>goTo("#shop"),60);return;}
   const routes={"/wide-leg-jeans":"Wide-Leg","/straight-jeans":"Straight"};
   const f=routes[(location.pathname||"").replace(/\/+$/,"")];
   if(!f||window._fitLandingDone||!window._productsReady)return;
@@ -6868,13 +7161,14 @@ async function loadFromSupabaseIfAvailable(){
        shop opens without it, so one stuck side request cannot hold everything closed. Whatever was
        late is drawn when it does arrive (see late()). The admin panel always waits for everything:
        it must never save over content it has not read. */
-    const extra=q=>_isAdminRoute?q:Promise.race([q,new Promise(ok=>setTimeout(()=>ok({data:null,error:"slow"}),5000))]);
+    const extra=(q,ms)=>_isAdminRoute?q:Promise.race([q,new Promise(ok=>setTimeout(()=>ok({data:null,error:"slow"}),ms||5000))]);
     const one=t=>sbClient.from(t).select('content').eq('id',1).single().then(x=>x);
+    const saleQ=sbClient.from('live_sale').select('*').then(x=>x);
     const revQ=sbClient.from('reviews').select('*').then(x=>x), banQ=one('banner'), fitsQ=one('fits'), palQ=one('palette'),
       gscQ=one('global_size_chart'), hsQ=one('home_sections'), igQ=one('insta_grid'),
       storiesQ=sbClient.from('stories').select('*').order('display_order',{ascending:true}).then(x=>x);
     const late=(q,res,set,draw)=>{if(!set(res)&&res.error==="slow")q.then(x=>{if(set(x)&&draw)draw();}).catch(()=>{});};
-    const [prodRes, revRes, siteRes, banRes, fitsRes, palRes, gscRes, storiesRes, hsRes, igRes] = await Promise.all([
+    const [prodRes, revRes, siteRes, banRes, fitsRes, palRes, gscRes, storiesRes, hsRes, igRes, saleRes] = await Promise.all([
       sbClient.from('products').select('*'),
       extra(revQ),
       sbClient.from('site_content').select('content').eq('id',1).single(),
@@ -6884,7 +7178,8 @@ async function loadFromSupabaseIfAvailable(){
       extra(gscQ),
       extra(storiesQ),
       extra(hsQ),
-      extra(igQ)
+      extra(igQ),
+      extra(saleQ,1200)
     ]);
     if(prodRes.error || !prodRes.data || !prodRes.data.length) return false;
     products = prodRes.data.map(p=>({
@@ -6912,6 +7207,9 @@ async function loadFromSupabaseIfAvailable(){
       return true;
     };
     late(revQ,revRes,setRevs,renderRevs);
+    const gotSale=x=>{if(x.error)_saleNo=true;else saleUse((x.data||[])[0]);};      // no row = no offer running
+    if(saleRes.error==="slow")saleQ.then(x=>{gotSale(x);saleDraw();},()=>{_saleNo=true;saleDraw();});else gotSale(saleRes);
+    cartReprice();
     if(!siteRes.error && siteRes.data && siteRes.data.content && Object.keys(siteRes.data.content).length){
       siteContent = Object.assign({}, siteContent, siteRes.data.content);
       if(Array.isArray(siteContent.faq)&&siteContent.faq.length){
@@ -6958,7 +7256,7 @@ const _isPreview = sessionStorage.getItem("ds_preview")==="1";
     usedSupabase = await loadFromSupabaseIfAvailable();
   }
   window._productsReady=true;   // real catalogue is in: deep-link flows (bag restore, Meta checkout) may run now
-  buildFilterUI();populateFitSelect();setCat("All");renderGrid();renderCart();renderRevs();renderFaqSection();applyPalette();applyBanner();renderStoriesRail();applySiteContent();chkRoute();
+  renderOffer();buildFilterUI();populateFitSelect();setCat("All");renderGrid();renderCart();renderRevs();renderFaqSection();applyPalette();applyBanner();renderStoriesRail();applySiteContent();chkRoute();
   if(typeof renderNewArrivals==="function")renderNewArrivals();
   if(typeof renderFooterFits==="function")renderFooterFits();
   if(typeof fitLabInit==="function")fitLabInit();
@@ -7068,6 +7366,8 @@ function renderOrderDetail(o,showId){
   const steps=["Placed","Packed","Shipped","Delivered"];
   const bar=st.step<0?"":`<div class="otl">${steps.map((s,i)=>`<div class="otl-s${i<=st.step?" on":""}${i===st.step?" cur":""}"><i></i><span>${s}</span></div>`).join("")}</div>`;
   const items=(o.items||[]).map(i=>{const attrs=[i.size,i.color].filter(Boolean).join(", ");return `<div class="ot-item"><span>${esc(i.name)}${attrs?" ("+esc(attrs)+")":""} × ${i.qty||1}</span><span>${inr((Number(i.price)||0)*(i.qty||1))}</span></div>`;}).join("");
+  const sum=f=>(o.items||[]).reduce((a,i)=>a+f(i)*(Number(i.qty)||1),0),cod=(Number(o.total)||0)-sum(i=>Number(i.price)||0),off=sum(i=>i.list_price?i.list_price-i.price:0);
+  const more=(cod>0&&cod<=200?`<div class="ot-item"><span>COD charge</span><span>${inr(cod)}</span></div>`:"")+(off>0?`<div class="ot-item"><span>Prices include ${inr(off)} off</span></div>`:"");
   let trk="";
   if(o.trackingId){
     const url=courierTrackUrl(o.courierPartner,o.trackingId);
@@ -7081,7 +7381,7 @@ function renderOrderDetail(o,showId){
     <div class="ot-st"><span class="ot-dot" style="background:${st.color}"></span><b style="color:${st.color}">${st.label}</b></div>
     <p class="ot-note">${st.note}</p>
     ${bar}
-    ${items?`<div class="ot-items">${items}</div>`:""}
+    ${items?`<div class="ot-items">${items}${more}</div>`:""}
     <p class="ot-meta">Placed ${dateStr} · Total ${inr(o.total)}</p>
     ${trk}
   </div>`;

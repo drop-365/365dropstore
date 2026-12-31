@@ -991,3 +991,91 @@ table.ptbl{width:100%;border-collapse:collapse;font-size:13px}
   border-radius:0 6px 6px 0;color:var(--white);font-size:13px;line-height:1.55}
 #ap .ask-a .td-go{margin:12px 0 0}
 @media (max-width:767px){#ap .ask-row{flex-wrap:wrap}#ap .ask-go{width:100%}}
+
+/* ===== SALE (Money > Sale) + the sale-code tag on orders =====
+   Every rule sits under #ap: "#ap *{color:inherit}" beats a plain class. Surfaces and ink
+   come from the per-theme vars, so the screen is right in all four themes. */
+#ap .cpn-tag{display:inline-block;margin-top:2px;padding:3px 8px;border:1px solid var(--lf-ok);border-radius:6px;color:var(--lf-ok);font-size:11.5px;font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+#ap .ab-items .cpn-tag{display:table;margin-top:5px}
+#ap .sl{font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px;line-height:1.5}
+#ap .sl [hidden]{display:none!important}
+#ap .sl h3{display:flex;align-items:center;gap:10px}
+#ap .sl h3 .tb{margin-left:auto;min-height:40px;padding:8px 14px;font:600 13px/1 'Instrument Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none}
+#ap .sl-h{margin:26px 0 10px;color:var(--white);font-size:16px;font-weight:700}
+#ap .sl-form .sl-h{margin-top:22px}
+#ap .sl-now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:18px 20px;border:1px solid var(--line);border-left:5px solid var(--off);border-radius:12px;background:var(--lf-soft)}
+#ap .sl-now[data-st=live]{border-left-color:var(--lf-ok)}
+#ap .sl-now[data-st=scheduled]{border-left-color:var(--lf-info)}
+#ap .sl-now[data-st=ended]{border-left-color:var(--lf-warn)}
+#ap .sl-now[data-st=err]{border-left-color:var(--lf-bad)}
+#ap .sl-line{margin:0;color:var(--white);font-size:20px;font-weight:700;line-height:1.35}
+#ap .sl-sub{margin:5px 0 0;color:var(--lf-sub);font-size:14px;overflow-wrap:anywhere}
+#ap .sl-sub:empty,#ap .sl-msg:empty{display:none}
+#ap .sl-now .sl-msg{grid-column:1/-1;margin:6px 0 0}
+#ap .sl-msg{color:var(--lf-sub);font-size:14px;font-weight:600}
+#ap .sl-msg.ok{color:var(--lf-ok)}#ap .sl-msg.bad{color:var(--lf-bad)}#ap .sl-msg.warn{color:var(--lf-warn)}
+#ap .sl-switch{display:flex;align-items:center;gap:12px;min-height:48px;padding:0;border:0;background:none;color:var(--white);font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
+#ap .sl-switch span{min-width:30px;text-align:right}
+#ap .sl-switch i{position:relative;flex:none;width:76px;height:42px;border:2px solid var(--off);border-radius:99px;background:var(--bg4);transition:background .15s,border-color .15s}
+#ap .sl-switch i::after{content:"";position:absolute;top:4px;left:4px;width:30px;height:30px;border-radius:50%;background:var(--off);transition:transform .15s,background .15s}
+#ap .sl-switch[aria-checked=true] i{background:#1E8E4E;border-color:#1E8E4E}
+#ap .sl-switch[aria-checked=true] i::after{transform:translateX(34px);background:#fff}
+#ap .sl-switch:disabled{cursor:default;opacity:.6}
+#ap .sl button:focus-visible,#ap .sl input[type=radio]:focus-visible,#ap .sl input[type=checkbox]:focus-visible{outline:2px solid var(--lf-info);outline-offset:3px}
+#ap .sl-res{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#ap .sl-res>div{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--lf-soft)}
+#ap .sl-res b{display:block;color:var(--white);font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+#ap .sl-res span{display:block;margin-top:3px;color:var(--white);font-size:13px}
+#ap .sl-res small{display:block;color:var(--lf-sub);font-size:12.5px}
+#ap .sl-note{margin:10px 0 0;color:var(--lf-sub);font-size:13px}
+#ap .sl-form{min-width:0;margin:0;padding:0;border:0}
+#ap .sl-form:disabled{opacity:.6}
+#ap .sl .pff{min-width:0}
+#ap .sl .pff label{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+#ap .sl .pff input{width:100%;min-width:0;min-height:46px;font-size:16px}   /* 16px: a smaller one makes an iPhone zoom in */
+#ap .sl input{color-scheme:dark}#ap[data-theme="light"] .sl input{color-scheme:light}
+#ap .sl .sl-code{text-transform:uppercase}
+#ap .sl-pays{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+#ap .sl-pay{min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--lf-soft)}
+#ap .sl-pay>b{display:block;margin-bottom:8px;color:var(--white);font-size:14.5px}
+#ap .sl-two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px}
+#ap .sl-scope{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ap .sl-scope label{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:10px;color:var(--white);font-weight:600;cursor:pointer}
+#ap .sl-scope label:has(:checked){border-color:var(--white);background:var(--lf-soft)}
+#ap .sl-scope small{display:block;margin-top:2px;color:var(--lf-sub);font-size:13px;font-weight:400}
+#ap .sl input[type=radio],#ap .sl input[type=checkbox]{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#1E8E4E}
+#ap .sl-pick{margin-top:12px}
+#ap .sl-pick input[type=search]{width:100%;min-height:46px;padding:10px 13px;border-color:var(--line);background:var(--glass);font-size:16px}
+#ap .sl-cuts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#ap .sl-cuts .tb{min-height:40px;padding:8px 14px;font-size:13px}
+#ap .sl-cuts .tb[aria-pressed=true]{border-color:var(--lf-ok);box-shadow:inset 0 0 0 1px var(--lf-ok)}
+#ap .sl-list{max-height:min(520px,62vh);overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+#ap .sl-list>.sl-note{margin:0;padding:18px 14px}
+#ap .sl-row{display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+#ap .sl-row:last-of-type{border-bottom:0}
+#ap .sl-row:hover{background:var(--lf-soft)}
+#ap .sl-row img,#ap .sl-noimg{flex:none;width:44px;height:56px;border-radius:7px;object-fit:cover;background:var(--bg4)}
+#ap .sl-row.out img{opacity:.5}
+#ap .sl-nm{flex:1;min-width:0}
+#ap .sl-nm b{display:block;color:var(--white);font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+#ap .sl-nm small{color:var(--lf-sub);font-size:13px}
+#ap .sl-stk{flex:none;color:var(--lf-ok);font-size:13px;font-weight:600}
+#ap .sl-row.out .sl-stk{color:var(--lf-bad)}
+#ap .sl-eg{padding:4px 16px;border:1px solid var(--line);border-radius:10px;background:var(--lf-soft)}
+#ap .sl-eg p{margin:12px 0;color:var(--white);font-size:14.5px;overflow-wrap:anywhere}
+#ap .sl-eg p b{display:block;color:var(--lf-sub);font-size:13px;font-weight:600}
+#ap .sl-save-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:18px}
+#ap .sl .sl-save{min-height:50px;padding:0 30px;background:var(--white)!important;color:var(--bg)!important;font-size:15px;letter-spacing:0;transform:none}
+#ap .sl .sl-save:disabled{opacity:.6;cursor:default}
+@media (max-width:900px){#ap .sl-res{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:767px){
+  #ap .sl-pays,#ap .sl-scope{grid-template-columns:1fr}
+  #ap .sl-now{grid-template-columns:1fr;padding:16px}
+  #ap .sl-switch{justify-content:space-between;margin-top:8px}
+  #ap .sl-switch span{text-align:left}
+  #ap .sl-res{grid-template-columns:1fr 1fr}
+  #ap .sl-res>div:first-child{grid-column:1/-1}
+  #ap .sl .sl-save{width:100%}
+}
+/* The selected filter in the win-back list was a blank pill: the panel's button colour beat its own. */
+#ap .ab-tab.on,#ap .ab-tab.on b{color:var(--bg)!important}
